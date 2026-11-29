@@ -53,8 +53,8 @@ export const requireAdmin = async (req, res, next) => {
       });
     }
 
-    // Allow specific admin email (matches frontend ProtectedAdminRoute logic)
-    if (req.user.email === 'sailendrakondapalli@gmail.com') {
+    // Allow specific admin email (from ADMIN_EMAIL env variable)
+    if (req.user.email === process.env.ADMIN_EMAIL) {
       return next();
     }
 

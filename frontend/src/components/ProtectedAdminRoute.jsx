@@ -28,10 +28,11 @@ export default function ProtectedAdminRoute({ children }) {
 
       try {
         // Check if user has admin role in user_metadata or app_metadata
+        const adminEmail = import.meta.env.VITE_ADMIN_EMAIL;
         const isAdminUser = 
           user.user_metadata?.role === 'admin' || 
           user.app_metadata?.role === 'admin' ||
-          user.email === 'sailendrakondapalli@gmail.com'; // Only this email has admin access
+          (adminEmail && user.email === adminEmail);
 
         // Optionally, verify against a database table
         // const { data, error } = await supabase
