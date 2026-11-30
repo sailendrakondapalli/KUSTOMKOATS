@@ -5,7 +5,7 @@ function autoSlug(name) {
 }
 
 function isAdmin(user) {
-  return user.role === 'admin' || user.email === process.env.ADMIN_EMAIL;
+  return user.role === 'admin' || user.app_metadata?.role === 'admin' || user.user_metadata?.role === 'admin';
 }
 
 export const CategoryService = {

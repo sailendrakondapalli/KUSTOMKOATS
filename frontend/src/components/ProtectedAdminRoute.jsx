@@ -27,21 +27,41 @@ export default function ProtectedAdminRoute({ children }) {
       }
 
       try {
-        // Check if user has admin role in user_metadata or app_metadata
-        const adminEmail = import.meta.env.VITE_ADMIN_EMAIL;
-        const isAdminUser = 
-          user.user_metadata?.role === 'admin' || 
-          user.app_metadata?.role === 'admin' ||
-          (adminEmail && user.email === adminEmail);
+        // Check role from users table (or profiles table as fallback)
+        let adminFound = false;
 
-        // Optionally, verify against a database table
-        // const { data, error } = await supabase
-        //   .from('admin_users')
-        //   .select('id')
-        //   .eq('user_id', user.id)
-        //   .single();
+        // Try users table first
+        const { data: userData } = await supabase
+          .from('users')
+          .select('role')
+          .eq('id', user.id)
+          .single();
 
-        if (isAdminUser) {
+        if (userData?.role === 'admin') {
+          adminFound = true;
+        }
+
+        // Fallback: check profiles table
+        if (!adminFound) {
+          const { data: profileData } = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single();
+
+          if (profileData?.role === 'admin') {
+            adminFound = true;
+          }
+        }
+
+        // Last fallback: check Supabase JWT metadata (set via dashboard)
+        if (!adminFound) {
+          if (user.user_metadata?.role === 'admin' || user.app_metadata?.role === 'admin') {
+            adminFound = true;
+          }
+        }
+
+        if (adminFound) {
           setIsAdmin(true);
         } else {
           setIsAdmin(false);
@@ -59,22 +79,12 @@ export default function ProtectedAdminRoute({ children }) {
     checkAdminAccess();
   }, [user]);
 
-  // Show loader while checking auth or admin status
-  if (authLoading || checking) {
-    return <AdminLoader />;
-  }
-
-  // Not logged in - redirect to login
+  if (authLoading || checking) return <AdminLoader />;
   if (!user) {
     toast.error('Please login to access admin panel');
     return <Navigate to="/login" replace />;
   }
+  if (!isAdmin) return <Navigate to="/" replace />;
 
-  // Logged in but not admin - redirect to home
-  if (!isAdmin) {
-    return <Navigate to="/" replace />;
-  }
-
-  // Admin verified - show admin content
   return children;
 }
