@@ -6,7 +6,7 @@ import { useAuthStore } from "../store/authStore"
 import { useAdminStore } from "../store/adminStore"
 import { useCartStore } from "../store/cartStore"
 import { useWishlistStore } from "../store/wishlistStore"
-import { isAdmin as checkIsAdmin } from "./AdminRoute"
+import { supabase } from "../lib/supabase"
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -14,6 +14,7 @@ export default function Navbar() {
   const [suggestions, setSuggestions] = useState([])
   const [scrolled, setScrolled] = useState(false)
   const [activeDropdown, setActiveDropdown] = useState(null)
+  const [isAdmin, setIsAdmin] = useState(false)
   const { user } = useAuthStore()
   const { products, loadProducts } = useAdminStore()
   const { itemCount } = useCartStore()
@@ -22,9 +23,22 @@ export default function Navbar() {
   const { pathname } = useLocation()
   const userRef = useRef(null)
   const searchRef = useRef(null)
-  const isAdmin = checkIsAdmin(user)
   const isOnAdminPanel = pathname.startsWith("/admin")
   const isHomePage = pathname === "/"
+
+  // Check admin status from database
+  useEffect(() => {
+    if (!user) { setIsAdmin(false); return }
+    supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single()
+      .then(({ data }) => {
+        setIsAdmin(data?.role === 'admin')
+      })
+      .catch(() => setIsAdmin(false))
+  }, [user])
 
   useEffect(() => {
     if (!products.length) loadProducts()
