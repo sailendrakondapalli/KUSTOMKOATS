@@ -54,11 +54,19 @@ router.patch('/:id/role', async (req, res) => {
       return res.status(400).json({ error: 'You cannot remove your own admin role.' });
     }
 
-    const { error } = await supabase
+    // Update role — only update existing row, don't insert
+    const { error: updateError } = await supabase
       .from('profiles')
-      .upsert({ id, role }, { onConflict: 'id' });
+      .update({ role })
+      .eq('id', id);
 
-    if (error) throw error;
+    if (updateError) {
+      // Row doesn't exist yet — insert with minimal fields
+      const { error: insertError } = await supabase
+        .from('profiles')
+        .insert({ id, role, full_name: '' });
+      if (insertError) throw insertError;
+    }
 
     res.json({ success: true, message: `User role updated to "${role}"` });
   } catch (err) {
