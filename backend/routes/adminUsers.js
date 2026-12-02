@@ -65,20 +65,22 @@ router.patch('/:id/role', async (req, res) => {
 
     if (updateError) {
       console.error('[adminUsers PATCH] update error:', updateError);
-      // Row doesn't exist yet — insert with minimal fields
+      // Row doesn't exist yet — fetch user email from auth and insert
+      const { data: { user: authUser } } = await supabase.auth.admin.getUserById(id);
       const { error: insertError } = await supabase
         .from('profiles')
-        .insert({ id, role, full_name: '' });
+        .insert({ id, role, full_name: authUser?.user_metadata?.full_name || '', email: authUser?.email || '' });
       if (insertError) {
         console.error('[adminUsers PATCH] insert error:', insertError);
         throw insertError;
       }
     } else if (!updateData || updateData.length === 0) {
-      // No row existed — insert it
+      // No row existed — fetch user email from auth and insert
       console.log('[adminUsers PATCH] no row found, inserting...');
+      const { data: { user: authUser } } = await supabase.auth.admin.getUserById(id);
       const { error: insertError } = await supabase
         .from('profiles')
-        .insert({ id, role, full_name: '' });
+        .insert({ id, role, full_name: authUser?.user_metadata?.full_name || '', email: authUser?.email || '' });
       if (insertError) {
         console.error('[adminUsers PATCH] insert error:', insertError);
         throw insertError;
