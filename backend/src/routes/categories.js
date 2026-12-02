@@ -82,7 +82,8 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
 router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = { ...req.body, updated_at: new Date().toISOString() };
+    const { updated_at: _, ...bodyWithoutTimestamp } = req.body;
+    const updates = { ...bodyWithoutTimestamp };
     if (updates.name && !updates.slug) {
       updates.slug = updates.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
     }
