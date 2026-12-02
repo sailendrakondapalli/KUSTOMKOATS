@@ -845,6 +845,17 @@ function RealCandySection() {
             </div>
           )}
         </div>
+
+        {/* View All Button */}
+        <div className="text-center mt-16">
+          <Link
+            to="/category/xtreme-kolorz/real-candy"
+            className="inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
+            style={{ background: "#000000", color: "#FFFFFF", fontFamily: "'Inter', sans-serif" }}
+          >
+            View All Products <Star size={20} />
+          </Link>
+        </div>
       </div>
     </section>
   )
