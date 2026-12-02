@@ -66,14 +66,19 @@ export default function AdminCategoriesPage() {
         sort_order: parseInt(form.sort_order) || 0,
         is_active: form.is_active !== false,
       }
+      const { data: { session } } = await supabase.auth.getSession()
+      const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
+      const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session?.access_token}` }
 
       if (editing?.id && !editing._local) {
-        const { error } = await supabase.from('categories').update(payload).eq('id', editing.id)
-        if (error) throw error
+        const res = await fetch(`${API_BASE}/categories/${editing.id}`, { method: 'PUT', headers, body: JSON.stringify(payload) })
+        const result = await res.json()
+        if (!res.ok) throw new Error(result.message || 'Update failed')
         toast.success('Category updated!')
       } else {
-        const { error } = await supabase.from('categories').insert(payload)
-        if (error) throw error
+        const res = await fetch(`${API_BASE}/categories`, { method: 'POST', headers, body: JSON.stringify(payload) })
+        const result = await res.json()
+        if (!res.ok) throw new Error(result.message || 'Create failed')
         toast.success('Category created!')
       }
       setShowForm(false)
@@ -92,9 +97,20 @@ export default function AdminCategoriesPage() {
     if (!window.confirm(`Delete category "${cat.name}"?\n\nThis will NOT delete products — they will just have no matching category.`)) return
     if (cat._local) { setCategories(c => c.filter(x => x.id !== cat.id)); return }
     setDeleting(cat.id)
-    const { error } = await supabase.from('categories').delete().eq('id', cat.id)
-    if (error) toast.error(error.message)
-    else { toast.success('Category deleted'); load() }
+    try {
+      const { data: { session } } = await supabase.auth.getSession()
+      const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
+      const res = await fetch(`${API_BASE}/categories/${cat.id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${session?.access_token}` },
+      })
+      const result = await res.json()
+      if (!res.ok) throw new Error(result.message || 'Delete failed')
+      toast.success('Category deleted')
+      load()
+    } catch (err) {
+      toast.error(err.message || 'Failed to delete')
+    }
     setDeleting(null)
   }
 
