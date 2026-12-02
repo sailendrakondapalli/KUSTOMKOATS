@@ -530,21 +530,22 @@ function SignatureSeriesSection() {
     const load = async () => {
       try {
         // Fetch subcategory info
-        const { data: sub } = await supabase
+        const { data: sub, error: subError } = await supabase
           .from('subcategories')
           .select('id, name, slug, image_url, description')
           .eq('slug', 'kustom-sigunatures')
           .single()
+        console.log('[SignatureSeries] sub:', sub, 'error:', subError)
         setSubcategory(sub)
 
         // Fetch products in this subcategory
         if (sub?.id) {
-          const { data: prods } = await supabase
+          const { data: prods, error: prodsError } = await supabase
             .from('products')
             .select('id, name, price, images, category, subcategory_id')
             .eq('subcategory_id', sub.id)
-            .eq('status', 'active')
             .limit(6)
+          console.log('[SignatureSeries] prods:', prods, 'error:', prodsError)
           setProducts(prods || [])
         } else {
           // fallback: latest products
@@ -677,7 +678,7 @@ function SignatureSeriesSection() {
           {/* View All Button */}
           <div className="text-center mt-16">
             <Link
-              to={subcategory ? `/subcategory/${subcategory.slug}` : "/shop/xtreme-kolorz"}
+              to="/category/xtreme-kolorz/kustom-sigunatures"
               className="inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
               style={{ background: "#000000", color: "#FFFFFF", fontFamily: "'Inter', sans-serif" }}
             >
@@ -713,7 +714,6 @@ function RealCandySection() {
             .from('products')
             .select('id, name, price, images, category, subcategory_id')
             .eq('subcategory_id', sub.id)
-            .eq('status', 'active')
             .limit(6)
           setProducts(prods || [])
         } else {
@@ -756,7 +756,7 @@ function RealCandySection() {
               </p>
             )}
           </div>
-          <Link to={subcategory ? `/subcategory/${subcategory.slug}` : "/shop/xtreme-kolorz?category=candy"}
+          <Link to="/category/xtreme-kolorz/real-candy"
             className="flex items-center gap-2 text-sm font-medium transition-colors hover:gap-3 duration-300"
             style={{ color: "#333333", fontFamily: "'Inter', sans-serif" }}>
             View All <ArrowRight size={16} style={{ color: "#CA2A31" }} />
