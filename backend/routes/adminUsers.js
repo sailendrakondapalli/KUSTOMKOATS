@@ -55,17 +55,34 @@ router.patch('/:id/role', async (req, res) => {
     }
 
     // Update role — only update existing row, don't insert
-    const { error: updateError } = await supabase
+    const { data: updateData, error: updateError } = await supabase
       .from('profiles')
       .update({ role })
-      .eq('id', id);
+      .eq('id', id)
+      .select();
+
+    console.log('[adminUsers PATCH] update result:', { updateData, updateError, id, role });
 
     if (updateError) {
+      console.error('[adminUsers PATCH] update error:', updateError);
       // Row doesn't exist yet — insert with minimal fields
       const { error: insertError } = await supabase
         .from('profiles')
         .insert({ id, role, full_name: '' });
-      if (insertError) throw insertError;
+      if (insertError) {
+        console.error('[adminUsers PATCH] insert error:', insertError);
+        throw insertError;
+      }
+    } else if (!updateData || updateData.length === 0) {
+      // No row existed — insert it
+      console.log('[adminUsers PATCH] no row found, inserting...');
+      const { error: insertError } = await supabase
+        .from('profiles')
+        .insert({ id, role, full_name: '' });
+      if (insertError) {
+        console.error('[adminUsers PATCH] insert error:', insertError);
+        throw insertError;
+      }
     }
 
     res.json({ success: true, message: `User role updated to "${role}"` });
