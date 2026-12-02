@@ -58,7 +58,7 @@ export default function AdminUsersPage() {
         method: 'PATCH',
         body: JSON.stringify({ role: newRole }),
       })
-      toast.success(`${user.email} is now ${newRole === 'admin' ? 'an admin' : 'a customer'}`)
+      toast.success(`${user.email} is now ${newRole === 'admin' ? 'an admin' : 'a regular user'}`)
       setUsers(list => list.map(u => u.id === user.id ? { ...u, role: newRole } : u))
     } catch (err) {
       toast.error(err.message || 'Failed to update role')
@@ -121,7 +121,7 @@ export default function AdminUsersPage() {
           >
             <option value="">All Roles</option>
             <option value="admin">Admins only</option>
-            <option value="customer">Customers only</option>
+            <option value="user">Users only</option>
           </select>
         </div>
 
@@ -185,7 +185,7 @@ export default function AdminUsersPage() {
                         background: u.role === 'admin' ? '#FEF2F2' : '#F5F5F5',
                         color: u.role === 'admin' ? '#CA2A31' : '#666',
                       }}>
-                        {u.role === 'admin' ? '⚡ Admin' : 'Customer'}
+                        {u.role === 'admin' ? '⚡ Admin' : 'User'}
                       </span>
                     </td>
 
@@ -206,7 +206,7 @@ export default function AdminUsersPage() {
                     <td style={{ padding: '12px 16px' }}>
                       {u.role === 'admin' ? (
                         <button
-                          onClick={() => handleRoleChange(u, 'customer')}
+                          onClick={() => handleRoleChange(u, 'user')}
                           disabled={updating === u.id || u.id === currentUserId}
                           title={u.id === currentUserId ? "Can't demote yourself" : 'Remove admin access'}
                           style={{

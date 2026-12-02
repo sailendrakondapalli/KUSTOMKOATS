@@ -11,7 +11,7 @@ router.use(authenticateToken, requireAdmin);
 router.get('/', async (req, res) => {
   try {
     // List users from auth (service role only)
-    const { data: { users }, error: authError } = await supabase.auth.admin.listUsers({ perPage: 1000 });
+    const { data: { users }, error: authError } = await supabase.auth.admin.listUsers({ perPage: 1000, page: 1 });
     if (authError) throw authError;
 
     // Get roles from profiles table
@@ -27,7 +27,7 @@ router.get('/', async (req, res) => {
       email: u.email,
       full_name: profileMap[u.id]?.full_name || u.user_metadata?.full_name || null,
       phone: profileMap[u.id]?.phone || u.phone || null,
-      role: profileMap[u.id]?.role || 'customer',
+      role: profileMap[u.id]?.role || 'user',
       created_at: u.created_at,
       last_sign_in_at: u.last_sign_in_at,
     }));
@@ -45,8 +45,8 @@ router.patch('/:id/role', async (req, res) => {
     const { id } = req.params;
     const { role } = req.body;
 
-    if (!['admin', 'customer'].includes(role)) {
-      return res.status(400).json({ error: 'Invalid role. Must be "admin" or "customer".' });
+    if (!['admin', 'user'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role. Must be "admin" or "user".' });
     }
 
     // Prevent self-demotion
