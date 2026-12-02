@@ -127,42 +127,25 @@ export default function AdminCategoryShowcasePage() {
 
       console.log('Image uploaded successfully. Public URL:', publicUrl);
 
-      // Update category via authenticated Supabase call
-      console.log('Attempting to update category:', categoryId, 'with URL:', publicUrl);
-      
-      // Get current user session for authentication
+      // Update category via backend API (service role, bypasses RLS)
+      const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
       const { data: { session }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !session) {
         throw new Error('Authentication required. Please log in again.');
       }
-      
-      const { data: updateData, error: updateError } = await supabase
-        .from('categories')
-        .update({ image_url: publicUrl })
-        .eq('id', categoryId)
-        .select(); // Add select to see what was updated
 
-      if (updateError) {
-        console.error('Database update error:', updateError);
-        throw updateError;
-      }
+      const response = await fetch(`${API_BASE}/categories/${categoryId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ image_url: publicUrl }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Failed to update category');
 
-      console.log('Database update result:', updateData);
-      console.log('Update result length:', updateData?.length);
-      
-      // Check if RLS blocked the update (empty array means blocked)
-      if (!updateData || updateData.length === 0) {
-        console.error('⛔ RLS POLICY BLOCKED THE UPDATE!');
-        console.error('This means your JWT token does not have admin role.');
-        console.error('Steps to fix:');
-        console.error('1. Run FIX-ADMIN-ROLE.sql in Supabase SQL Editor');
-        console.error('2. Log out of this app completely');
-        console.error('3. Log back in to get new JWT token with admin role');
-        throw new Error('Permission denied: Admin role required. Please run FIX-ADMIN-ROLE.sql and log out/in.');
-      }
-      
-      console.log('✅ Category updated successfully via Supabase');
-      console.log('✅ Updated category has image_url:', updateData[0]?.image_url);
+      console.log('✅ Category updated successfully via API');
       
       // Force a complete re-render by updating the refresh key
       setRefreshKey(prev => prev + 1);
