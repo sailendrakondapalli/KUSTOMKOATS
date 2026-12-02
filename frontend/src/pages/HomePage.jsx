@@ -741,21 +741,14 @@ function RealCandySection() {
               onError={e => e.target.style.display = 'none'} />
           </div>
         )}
-        <div className="flex items-center justify-between mb-12">
-          <div>
-            <p className="text-sm font-bold mb-2 tracking-wider uppercase" style={{ color: "#CA2A31", fontFamily: "'Inter', sans-serif" }}>
-              REAL CANDY
-            </p>
-            <h2 className="text-3xl md:text-4xl font-bold"
-              style={{ fontFamily: "'Rajdhani', 'Inter', sans-serif", color: "#000000" }}>
-              {subcategory?.name || 'Authentic Candy Finishes'}
-            </h2>
-            {subcategory?.description && (
-              <p className="text-sm mt-2" style={{ color: "#666666", fontFamily: "'Inter', sans-serif", maxWidth: 480 }}>
-                {subcategory.description}
-              </p>
-            )}
-          </div>
+        <div className="text-center mb-12">
+          <h2 className="text-3xl md:text-5xl font-bold tracking-wider uppercase"
+            style={{ fontFamily: "'Bebas Neue', sans-serif", color: "#000000", letterSpacing: "3px" }}>
+            REAL CANDY
+          </h2>
+        </div>
+
+        <div className="flex justify-end mb-4">
           <Link to="/category/xtreme-kolorz/real-candy"
             className="flex items-center gap-2 text-sm font-medium transition-colors hover:gap-3 duration-300"
             style={{ color: "#333333", fontFamily: "'Inter', sans-serif" }}>
@@ -763,7 +756,7 @@ function RealCandySection() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-6 md:gap-8 lg:gap-12">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-6 md:gap-8 lg:gap-12 w-full max-w-3xl mx-auto">
           {loading ? (
             Array(6).fill(0).map((_, i) => (
               <div key={i} className="animate-pulse">
@@ -844,6 +837,7 @@ function RealCandySection() {
               <p style={{ color: "#666666", fontFamily: "'Inter', sans-serif" }}>No candy products available</p>
             </div>
           )}
+          </div>
         </div>
 
         {/* View All Button */}
