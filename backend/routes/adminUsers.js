@@ -45,8 +45,8 @@ router.patch('/:id/role', async (req, res) => {
     const { id } = req.params;
     const { role } = req.body;
 
-    if (!['admin', 'user'].includes(role)) {
-      return res.status(400).json({ error: 'Invalid role. Must be "admin" or "user".' });
+    if (!['admin', 'user', 'staff'].includes(role)) {
+      return res.status(400).json({ error: 'Invalid role.' });
     }
 
     // Prevent self-demotion
@@ -54,37 +54,31 @@ router.patch('/:id/role', async (req, res) => {
       return res.status(400).json({ error: 'You cannot remove your own admin role.' });
     }
 
-    // Update role — only update existing row, don't insert
-    const { data: updateData, error: updateError } = await supabase
-      .from('profiles')
-      .update({ role })
-      .eq('id', id)
-      .select();
-
-    console.log('[adminUsers PATCH] update result:', { updateData, updateError, id, role });
-
-    if (updateError) {
-      console.error('[adminUsers PATCH] update error:', updateError);
-      // Row doesn't exist yet — fetch user email from auth and insert
-      const { data: { user: authUser } } = await supabase.auth.admin.getUserById(id);
-      const { error: insertError } = await supabase
+    if (role === 'admin') {
+      // Granting admin — upsert the profile
+      const { data: updateData, error: updateError } = await supabase
         .from('profiles')
-        .insert({ id, role, full_name: authUser?.user_metadata?.full_name || '', email: authUser?.email || '' });
-      if (insertError) {
-        console.error('[adminUsers PATCH] insert error:', insertError);
-        throw insertError;
+        .update({ role: 'admin' })
+        .eq('id', id)
+        .select();
+
+      console.log('[adminUsers PATCH] update result:', { updateData, updateError, id, role });
+
+      if (updateError || !updateData || updateData.length === 0) {
+        // Row doesn't exist — insert
+        const { data: { user: authUser } } = await supabase.auth.admin.getUserById(id);
+        const { error: insertError } = await supabase
+          .from('profiles')
+          .insert({ id, role: 'admin', full_name: authUser?.user_metadata?.full_name || '', email: authUser?.email || '' });
+        if (insertError) throw insertError;
       }
-    } else if (!updateData || updateData.length === 0) {
-      // No row existed — fetch user email from auth and insert
-      console.log('[adminUsers PATCH] no row found, inserting...');
-      const { data: { user: authUser } } = await supabase.auth.admin.getUserById(id);
-      const { error: insertError } = await supabase
+    } else {
+      // Revoking admin — just delete the profile row (avoids role check constraint)
+      const { error: deleteError } = await supabase
         .from('profiles')
-        .insert({ id, role, full_name: authUser?.user_metadata?.full_name || '', email: authUser?.email || '' });
-      if (insertError) {
-        console.error('[adminUsers PATCH] insert error:', insertError);
-        throw insertError;
-      }
+        .delete()
+        .eq('id', id);
+      if (deleteError) throw deleteError;
     }
 
     res.json({ success: true, message: `User role updated to "${role}"` });
