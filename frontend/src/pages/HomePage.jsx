@@ -522,22 +522,44 @@ function AccessoriesSection() {
 
 /* --- Kustom Signature Series Section --- */
 function SignatureSeriesSection() {
+  const [subcategory, setSubcategory] = useState(null)
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const loadProducts = async () => {
+    const load = async () => {
       try {
-        // Fetch 6 latest products
+        // Fetch subcategory info
+        const { data: sub } = await supabase
+          .from('subcategories')
+          .select('id, name, slug, image_url, description')
+          .eq('slug', 'kustom-sigunatures')
+          .single()
+        setSubcategory(sub)
+
+        // Fetch products in this subcategory
+        if (sub?.id) {
+          const { data: prods } = await supabase
+            .from('products')
+            .select('id, name, price, images, category, subcategory_id')
+            .eq('subcategory_id', sub.id)
+            .eq('status', 'active')
+            .limit(6)
+          setProducts(prods || [])
+        } else {
+          // fallback: latest products
+          const data = await fetchProducts({ limit: 6 })
+          setProducts(data)
+        }
+      } catch (error) {
+        console.error('Failed to load signature series:', error)
         const data = await fetchProducts({ limit: 6 })
         setProducts(data)
-      } catch (error) {
-        console.error('Failed to load signature products:', error)
       } finally {
         setLoading(false)
       }
     }
-    loadProducts()
+    load()
   }, [])
 
   return (
@@ -546,12 +568,22 @@ function SignatureSeriesSection() {
         <div className="max-w-7xl mx-auto">
           {/* Section Header */}
           <div className="text-center mb-16">
-            <h2 
-              className="text-3xl md:text-5xl font-bold mb-2 tracking-wider uppercase"
-              style={{ fontFamily: "'Bebas Neue', sans-serif", color: "#000000", letterSpacing: "3px" }}
-            >
+            {subcategory?.image_url && (
+              <div className="w-full max-h-64 overflow-hidden rounded-xl mb-8">
+                <img src={subcategory.image_url} alt={subcategory.name}
+                  className="w-full h-64 object-cover"
+                  onError={e => e.target.style.display = 'none'} />
+              </div>
+            )}
+            <h2 className="text-3xl md:text-5xl font-bold mb-2 tracking-wider uppercase"
+              style={{ fontFamily: "'Bebas Neue', sans-serif", color: "#000000", letterSpacing: "3px" }}>
               KUSTOM SIGNATURE SERIES
             </h2>
+            {subcategory?.description && (
+              <p className="text-sm md:text-base mt-3" style={{ color: "#666666", fontFamily: "'Inter', sans-serif", maxWidth: 600, margin: '12px auto 0' }}>
+                {subcategory.description}
+              </p>
+            )}
           </div>
 
           {/* Products List - Image + Text Layout */}
@@ -645,13 +677,9 @@ function SignatureSeriesSection() {
           {/* View All Button */}
           <div className="text-center mt-16">
             <Link
-              to="/shop/xtreme-kolorz"
+              to={subcategory ? `/subcategory/${subcategory.slug}` : "/shop/xtreme-kolorz"}
               className="inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
-              style={{ 
-                background: "#000000", 
-                color: "#FFFFFF",
-                fontFamily: "'Inter', sans-serif" 
-              }}
+              style={{ background: "#000000", color: "#FFFFFF", fontFamily: "'Inter', sans-serif" }}
             >
               View All Products <Star size={20} />
             </Link>
@@ -664,29 +692,55 @@ function SignatureSeriesSection() {
 
 /* --- Real Candy Section --- */
 function RealCandySection() {
+  const [subcategory, setSubcategory] = useState(null)
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    const loadCandyProducts = async () => {
+    const load = async () => {
       try {
-        // Fetch 6 candy products - you can filter by tag or subcategory
-        const data = await fetchProducts({ limit: 6, category: 'Xtreme Kolorz' })
-        // Filter for candy products if you have a specific tag/subcategory
-        // For now, just get 6 products from Xtreme Kolorz
-        setProducts(data)
+        // Fetch subcategory info
+        const { data: sub } = await supabase
+          .from('subcategories')
+          .select('id, name, slug, image_url, description')
+          .eq('slug', 'real-candy')
+          .single()
+        setSubcategory(sub)
+
+        // Fetch products in this subcategory
+        if (sub?.id) {
+          const { data: prods } = await supabase
+            .from('products')
+            .select('id, name, price, images, category, subcategory_id')
+            .eq('subcategory_id', sub.id)
+            .eq('status', 'active')
+            .limit(6)
+          setProducts(prods || [])
+        } else {
+          const data = await fetchProducts({ limit: 6, category: 'Xtreme Kolorz' })
+          setProducts(data)
+        }
       } catch (error) {
         console.error('Failed to load candy products:', error)
+        const data = await fetchProducts({ limit: 6, category: 'Xtreme Kolorz' })
+        setProducts(data)
       } finally {
         setLoading(false)
       }
     }
-    loadCandyProducts()
+    load()
   }, [])
 
   return (
     <section className={`w-full py-12 ${PX}`} style={{ background: "#F8F8F8", position: "relative", zIndex: 5 }}>
       <div className="max-w-7xl mx-auto">
+        {subcategory?.image_url && (
+          <div className="w-full max-h-64 overflow-hidden rounded-xl mb-8">
+            <img src={subcategory.image_url} alt={subcategory.name}
+              className="w-full h-64 object-cover"
+              onError={e => e.target.style.display = 'none'} />
+          </div>
+        )}
         <div className="flex items-center justify-between mb-12">
           <div>
             <p className="text-sm font-bold mb-2 tracking-wider uppercase" style={{ color: "#CA2A31", fontFamily: "'Inter', sans-serif" }}>
@@ -694,10 +748,15 @@ function RealCandySection() {
             </p>
             <h2 className="text-3xl md:text-4xl font-bold"
               style={{ fontFamily: "'Rajdhani', 'Inter', sans-serif", color: "#000000" }}>
-              Authentic Candy Finishes
+              {subcategory?.name || 'Authentic Candy Finishes'}
             </h2>
+            {subcategory?.description && (
+              <p className="text-sm mt-2" style={{ color: "#666666", fontFamily: "'Inter', sans-serif", maxWidth: 480 }}>
+                {subcategory.description}
+              </p>
+            )}
           </div>
-          <Link to="/shop/xtreme-kolorz?category=candy" 
+          <Link to={subcategory ? `/subcategory/${subcategory.slug}` : "/shop/xtreme-kolorz?category=candy"}
             className="flex items-center gap-2 text-sm font-medium transition-colors hover:gap-3 duration-300"
             style={{ color: "#333333", fontFamily: "'Inter', sans-serif" }}>
             View All <ArrowRight size={16} style={{ color: "#CA2A31" }} />

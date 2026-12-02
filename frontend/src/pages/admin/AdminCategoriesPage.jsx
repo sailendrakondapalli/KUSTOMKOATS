@@ -86,6 +86,9 @@ export default function AdminCategoriesPage() {
   }
 
   const handleDelete = async (cat) => {
+    if (DEFAULT_CATEGORIES.includes(cat.name)) {
+      return toast.error(`"${cat.name}" is a default category and cannot be deleted.`)
+    }
     if (!window.confirm(`Delete category "${cat.name}"?\n\nThis will NOT delete products — they will just have no matching category.`)) return
     if (cat._local) { setCategories(c => c.filter(x => x.id !== cat.id)); return }
     setDeleting(cat.id)
@@ -208,11 +211,11 @@ export default function AdminCategoriesPage() {
                         title="Edit category">
                         <Edit2 size={15} />
                       </button>
-                      <button onClick={() => handleDelete(cat)} disabled={deleting === cat.id}
-                        style={{ background: 'none', border: 'none', cursor: deleting === cat.id ? 'not-allowed' : 'pointer', color: '#888888', padding: 6, borderRadius: 6, opacity: deleting === cat.id ? 0.5 : 1 }}
-                        onMouseEnter={e => { if (deleting !== cat.id) { e.currentTarget.style.color = '#EF4444'; e.currentTarget.style.background = '#FEF2F2' } }}
-                        onMouseLeave={e => { e.currentTarget.style.color = '#888888'; e.currentTarget.style.background = 'transparent' }}
-                        title="Delete category">
+                      <button onClick={() => handleDelete(cat)} disabled={deleting === cat.id || DEFAULT_CATEGORIES.includes(cat.name)}
+                        style={{ background: 'none', border: 'none', cursor: (deleting === cat.id || DEFAULT_CATEGORIES.includes(cat.name)) ? 'not-allowed' : 'pointer', color: DEFAULT_CATEGORIES.includes(cat.name) ? '#CCCCCC' : '#888888', padding: 6, borderRadius: 6, opacity: deleting === cat.id ? 0.5 : 1 }}
+                        onMouseEnter={e => { if (deleting !== cat.id && !DEFAULT_CATEGORIES.includes(cat.name)) { e.currentTarget.style.color = '#EF4444'; e.currentTarget.style.background = '#FEF2F2' } }}
+                        onMouseLeave={e => { e.currentTarget.style.color = DEFAULT_CATEGORIES.includes(cat.name) ? '#CCCCCC' : '#888888'; e.currentTarget.style.background = 'transparent' }}
+                        title={DEFAULT_CATEGORIES.includes(cat.name) ? 'Default category cannot be deleted' : 'Delete category'}>
                         <Trash2 size={15} />
                       </button>
                     </td>
