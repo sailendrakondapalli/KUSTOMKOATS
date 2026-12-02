@@ -37,6 +37,7 @@ const AdminCategoryShowcasePage = lazy(() => import('./pages/admin/AdminCategory
 const AdminSubcategoriesPage = lazy(() => import('./pages/admin/AdminSubcategoriesPage'))
 const AdminSubcategoryBannersPage = lazy(() => import('./pages/admin/AdminSubcategoryBannersPage'))
 const AdminCategoryBannersPage = lazy(() => import('./pages/admin/AdminCategoryBannersPage'))
+const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'))
 
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center" style={{ background: '#FFFFFF' }}>
@@ -169,6 +170,13 @@ export default function App() {
               <ErrorBoundary>
                 <Suspense fallback={<AdminLoader />}>
                   <AdminCustomersPage />
+                </Suspense>
+              </ErrorBoundary>
+            } />
+            <Route path="/admin/user-management" element={
+              <ErrorBoundary>
+                <Suspense fallback={<AdminLoader />}>
+                  <AdminUsersPage />
                 </Suspense>
               </ErrorBoundary>
             } />

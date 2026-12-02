@@ -51,20 +51,24 @@ export const requireAdmin = async (req, res, next) => {
     }
 
     // Check role in users table first
-    const { data: userData } = await supabase
+    const { data: userData, error: userError } = await supabase
       .from('users')
       .select('role')
       .eq('id', req.user.id)
       .single();
 
+    console.log('[requireAdmin] user id:', req.user.id, '| users table role:', userData?.role, '| error:', userError?.message);
+
     if (userData?.role === 'admin') return next();
 
     // Fallback: check profiles table
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('role')
       .eq('id', req.user.id)
       .single();
+
+    console.log('[requireAdmin] profiles table role:', profile?.role, '| error:', profileError?.message);
 
     if (profile?.role === 'admin') return next();
 

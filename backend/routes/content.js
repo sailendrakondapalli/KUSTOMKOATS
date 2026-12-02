@@ -714,7 +714,7 @@ router.get('/settings/:key',
     try {
       const { key } = req.params;
       const { data, error } = await supabase
-        .from('settings')
+        .from('site_settings')
         .select('*')
         .eq('key', key)
         .single();
@@ -750,7 +750,7 @@ router.put('/settings/:key',
       const { value } = req.body;
 
       const { data, error } = await supabase
-        .from('settings')
+        .from('site_settings')
         .update({ value })
         .eq('key', key)
         .select()

@@ -23,6 +23,7 @@ import wishlistRoutes from './routes/wishlist.js';
 import paymentFailuresRoutes from './routes/payment-failures.js';
 import categoryShowcaseRoutes from './routes/category-showcase.js';
 import subcategoriesRoutes from './routes/subcategories.js';
+import adminUsersRoutes from './routes/adminUsers.js';
 
 // Load environment variables
 dotenv.config();
@@ -114,6 +115,7 @@ app.use('/api/payment-failures', paymentFailuresRoutes);
 app.use('/api/category-showcase', categoryShowcaseRoutes);
 app.use('/api/categories', categoriesRoutes);
 app.use('/api/subcategories', subcategoriesRoutes);
+app.use('/api/admin/users', adminUsersRoutes);
 
 // 404 handler
 app.use((req, res) => {

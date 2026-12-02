@@ -1008,6 +1008,8 @@ function ProductsTab({ products, categories, onRefresh }) {
   const [showForm, setShowForm] = useState(false)
   const [editData, setEditData] = useState(null)
   const [deleting, setDeleting] = useState(null)
+  const [selected, setSelected] = useState(new Set())
+  const [bulkDeleting, setBulkDeleting] = useState(false)
 
   const filtered = products.filter(p => {
     const q = search.toLowerCase()
@@ -1048,6 +1050,33 @@ function ProductsTab({ products, categories, onRefresh }) {
     setDeleting(null)
   }
 
+  const filteredIds = filtered.map(p => p.id)
+  const allSelected = filteredIds.length > 0 && filteredIds.every(id => selected.has(id))
+  const someSelected = filteredIds.some(id => selected.has(id))
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelected(prev => { const next = new Set(prev); filteredIds.forEach(id => next.delete(id)); return next })
+    } else {
+      setSelected(prev => new Set([...prev, ...filteredIds]))
+    }
+  }
+
+  const toggleOne = (id) => {
+    setSelected(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
+  }
+
+  const handleBulkDelete = async () => {
+    const count = selected.size
+    if (!window.confirm(`Delete ${count} selected product${count > 1 ? 's' : ''}? This cannot be undone.`)) return
+    setBulkDeleting(true)
+    const ids = [...selected]
+    const { error } = await supabase.from('products').delete().in('id', ids)
+    if (error) toast.error(error.message)
+    else { toast.success(`${count} product${count > 1 ? 's' : ''} deleted`); setSelected(new Set()); onRefresh() }
+    setBulkDeleting(false)
+  }
+
   return (
     <div>
       {/* Controls */}
@@ -1067,6 +1096,15 @@ function ProductsTab({ products, categories, onRefresh }) {
           <option value="">All Categories</option>
           {categories.map(c => <option key={c} value={c}>{c}</option>)}
         </select>
+        {selected.size > 0 && (
+          <button
+            onClick={handleBulkDelete}
+            disabled={bulkDeleting}
+            style={{ padding: '8px 18px', background: '#EF4444', border: 'none', borderRadius: 7, color: '#FFFFFF', fontSize: '0.8125rem', fontWeight: 600, cursor: bulkDeleting ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'Inter', sans-serif", flexShrink: 0, opacity: bulkDeleting ? 0.7 : 1 }}
+          >
+            <Trash2 size={14} /> {bulkDeleting ? 'Deleting…' : `Delete ${selected.size} selected`}
+          </button>
+        )}
         <button
           onClick={() => { setEditData(null); setShowForm(true) }}
           style={{ padding: '8px 18px', background: '#CA2A31', border: 'none', borderRadius: 7, color: '#FFFFFF', fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'Inter', sans-serif", flexShrink: 0 }}
@@ -1081,6 +1119,15 @@ function ProductsTab({ products, categories, onRefresh }) {
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 600 }}>
             <thead>
               <tr style={{ background: '#FAFAFA' }}>
+                <th style={{ padding: '10px 16px', width: 40, borderBottom: '1px solid #F0F0F0' }}>
+                  <input
+                    type="checkbox"
+                    checked={allSelected}
+                    ref={el => { if (el) el.indeterminate = someSelected && !allSelected }}
+                    onChange={toggleSelectAll}
+                    style={{ cursor: 'pointer', width: 15, height: 15, accentColor: '#CA2A31' }}
+                  />
+                </th>
                 {['Product', 'Category', 'Price', 'Stock', ''].map(h => (
                   <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '0.6875rem', fontWeight: 700, color: '#999999', fontFamily: "'Inter', sans-serif", letterSpacing: '0.08em', textTransform: 'uppercase', borderBottom: '1px solid #F0F0F0' }}>{h}</th>
                 ))}
@@ -1088,14 +1135,21 @@ function ProductsTab({ products, categories, onRefresh }) {
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={5} style={{ padding: '48px', textAlign: 'center', color: '#AAAAAA', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem' }}>
+                <tr><td colSpan={6} style={{ padding: '48px', textAlign: 'center', color: '#AAAAAA', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem' }}>
                   {search || catFilter ? 'No products match your search.' : 'No products yet. Add your first product.'}
                 </td></tr>
               ) : filtered.map(p => (
-                <tr key={p.id} style={{ borderBottom: '1px solid #F8F8F8', transition: 'background 0.1s' }}
-                  onMouseEnter={e => e.currentTarget.style.background = '#FAFAFA'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
-                  <td style={{ padding: '12px 16px' }}>
+                <tr key={p.id} style={{ borderBottom: '1px solid #F8F8F8', transition: 'background 0.1s', background: selected.has(p.id) ? '#FFF5F5' : 'transparent' }}
+                  onMouseEnter={e => { if (!selected.has(p.id)) e.currentTarget.style.background = '#FAFAFA' }}
+                  onMouseLeave={e => { e.currentTarget.style.background = selected.has(p.id) ? '#FFF5F5' : 'transparent' }}>
+                  <td style={{ padding: '12px 16px', width: 40 }}>
+                    <input
+                      type="checkbox"
+                      checked={selected.has(p.id)}
+                      onChange={() => toggleOne(p.id)}
+                      style={{ cursor: 'pointer', width: 15, height: 15, accentColor: '#CA2A31' }}
+                    />
+                  </td>                  <td style={{ padding: '12px 16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       {p.images?.[0] ? (
                         <img src={p.images[0]} alt="" style={{ width: 40, height: 40, borderRadius: 7, objectFit: 'cover', flexShrink: 0, border: '1px solid #E5E5E5' }} onError={e => e.target.style.display = 'none'} />
