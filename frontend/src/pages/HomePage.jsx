@@ -838,7 +838,6 @@ function RealCandySection() {
             </div>
           )}
           </div>
-        </div>
 
         {/* View All Button */}
         <div className="text-center mt-16">
