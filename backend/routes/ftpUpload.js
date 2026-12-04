@@ -6,6 +6,11 @@ import { uploadToHostinger, deleteFromHostinger } from '../services/ftpStorage.j
 
 const router = express.Router();
 
+// Test route
+router.get('/test', (req, res) => {
+  res.json({ success: true, message: 'FTP routes are working!' });
+});
+
 // Use memory storage — buffer is uploaded directly to FTP
 const upload = multer({
   storage: multer.memoryStorage(),

@@ -29,6 +29,8 @@ import ftpUploadRoutes from './routes/ftpUpload.js';
 // Load environment variables
 dotenv.config();
 
+console.log('[SERVER] FTP Upload Routes loaded:', !!ftpUploadRoutes);
+
 const app = express();
 const PORT = process.env.PORT || 3001;
 
@@ -118,6 +120,7 @@ app.use('/api/categories', categoriesRoutes);
 app.use('/api/subcategories', subcategoriesRoutes);
 app.use('/api/admin/users', adminUsersRoutes);
 app.use('/api/ftp', ftpUploadRoutes);
+console.log('[SERVER] ✅ FTP routes registered at /api/ftp');
 
 // 404 handler
 app.use((req, res) => {
