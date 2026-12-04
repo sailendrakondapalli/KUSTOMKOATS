@@ -10,6 +10,7 @@ import {
 import { supabase } from '../../lib/supabase'
 import { productsAPI, subcategoriesAPI, categoriesAPI } from '../../services/apiClient'
 import { getSetting } from '../../services/settingsService'
+import { uploadToHostinger } from '../../services/ftpUploadService'
 import KKAdminLayout from '../../components/admin/KKAdminLayout'
 import TechnicalBarEditor from '../../components/admin/TechnicalBarEditor'
 import toast from 'react-hot-toast'
@@ -491,11 +492,8 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
     if (file.size > 20 * 1024 * 1024) return toast.error('File must be < 20MB')
     setUploadingIdx(idx)
     try {
-      const ext = file.name.split('.').pop()
-      const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-      const { error } = await supabase.storage.from('product-images').upload(path, file, { upsert: false })
-      if (error) throw error
-      const { data: { publicUrl } } = supabase.storage.from('product-images').getPublicUrl(path)
+      // Upload to Hostinger via FTP through backend API
+      const publicUrl = await uploadToHostinger(file, 'products')
       const imgs = [...form.images]
       if (idx < imgs.length) imgs[idx] = publicUrl
       else imgs.push(publicUrl)
