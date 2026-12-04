@@ -24,6 +24,7 @@ import paymentFailuresRoutes from './routes/payment-failures.js';
 import categoryShowcaseRoutes from './routes/category-showcase.js';
 import subcategoriesRoutes from './routes/subcategories.js';
 import adminUsersRoutes from './routes/adminUsers.js';
+import ftpUploadRoutes from './routes/ftpUpload.js';
 
 // Load environment variables
 dotenv.config();
@@ -116,6 +117,7 @@ app.use('/api/category-showcase', categoryShowcaseRoutes);
 app.use('/api/categories', categoriesRoutes);
 app.use('/api/subcategories', subcategoriesRoutes);
 app.use('/api/admin/users', adminUsersRoutes);
+app.use('/api/ftp', ftpUploadRoutes);
 
 // 404 handler
 app.use((req, res) => {
