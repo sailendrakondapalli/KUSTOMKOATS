@@ -38,6 +38,7 @@ const AdminSubcategoriesPage = lazy(() => import('./pages/admin/AdminSubcategori
 const AdminSubcategoryBannersPage = lazy(() => import('./pages/admin/AdminSubcategoryBannersPage'))
 const AdminCategoryBannersPage = lazy(() => import('./pages/admin/AdminCategoryBannersPage'))
 const AdminUsersPage = lazy(() => import('./pages/admin/AdminUsersPage'))
+const AdminEmailsPage = lazy(() => import('./pages/admin/AdminEmailsPage'))
 
 const PageLoader = () => (
   <div className="min-h-screen flex items-center justify-center" style={{ background: '#FFFFFF' }}>
@@ -177,6 +178,13 @@ export default function App() {
               <ErrorBoundary>
                 <Suspense fallback={<AdminLoader />}>
                   <AdminUsersPage />
+                </Suspense>
+              </ErrorBoundary>
+            } />
+            <Route path="/admin/emails" element={
+              <ErrorBoundary>
+                <Suspense fallback={<AdminLoader />}>
+                  <AdminEmailsPage />
                 </Suspense>
               </ErrorBoundary>
             } />

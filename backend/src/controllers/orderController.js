@@ -1,5 +1,9 @@
 import * as orderService from '../services/orderService.js';
-import { sendOrderConfirmationEmail, sendOrderDeliveredEmail } from '../services/emailService.js';
+import { 
+  sendOrderConfirmationEmail, 
+  sendNewOrderNotificationToAdmin,
+  sendOrderStatusUpdateEmail 
+} from '../services/emailServiceEnhanced.js';
 
 /**
  * Get user's orders
@@ -94,24 +98,56 @@ export async function createOrder(req, res) {
       promo_code
     );
 
-    // Send order confirmation email (non-blocking)
+    // Send order confirmation emails (non-blocking)
     try {
       const userEmail = req.user.email;
       const userName = req.user.user_metadata?.full_name || req.user.email?.split('@')[0] || 'Customer';
-      const orderId = order.display_order_id || order.id?.slice(0, 8).toUpperCase();
+      const orderId = order.id;
+      const displayOrderId = order.display_order_id || order.id?.slice(0, 8).toUpperCase();
+      
       const address = typeof shipping_address === 'string'
         ? shipping_address
-        : [shipping_address?.address, shipping_address?.city, shipping_address?.state, shipping_address?.pincode]
-            .filter(Boolean).join(', ');
+        : typeof shipping_address === 'object'
+        ? shipping_address
+        : null;
 
+      // Customer confirmation email
       sendOrderConfirmationEmail({
         name: userName,
         email: userEmail,
         orderId,
-        items: items.map(i => ({ name: i.name || i.product_name || 'Product', quantity: i.quantity, price: i.price })),
+        displayOrderId,
+        items: items.map(i => ({ 
+          name: i.name || i.product_name || 'Product', 
+          quantity: i.quantity, 
+          price: i.price 
+        })),
+        subtotal: order.total_amount - (order.discount_amount || 0),
+        discountAmount: order.discount_amount || 0,
+        shippingCharges: 0, // Add if you have shipping charges
         total: order.total_amount,
         address,
-      }).catch(err => console.error('Order email error:', err.message));
+        paymentMethod: payment_method || 'razorpay',
+        relatedOrderId: orderId,
+        relatedUserId: req.user.id,
+      }).catch(err => console.error('Order confirmation email error:', err.message));
+
+      // Admin notification email
+      sendNewOrderNotificationToAdmin({
+        orderId,
+        displayOrderId,
+        customerName: userName,
+        customerEmail: userEmail,
+        items: items.map(i => ({ 
+          name: i.name || i.product_name || 'Product', 
+          quantity: i.quantity, 
+          price: i.price 
+        })),
+        total: order.total_amount,
+        paymentMethod: payment_method || 'razorpay',
+        relatedOrderId: orderId,
+      }).catch(err => console.error('Admin order notification error:', err.message));
+
     } catch (emailErr) {
       console.error('Order email setup error:', emailErr.message);
     }
@@ -136,30 +172,52 @@ export async function createOrder(req, res) {
 export async function updateOrderStatus(req, res) {
   try {
     const { id } = req.params;
-    const { status } = req.body;
+    const { status, tracking_number, courier_name, tracking_url, estimated_delivery } = req.body;
+    
+    // Get order before update to check previous status
+    const { supabase } = await import('../config/supabase.js');
+    const { data: oldOrder } = await supabase
+      .from('orders')
+      .select('*, order_items(*)')
+      .eq('id', id)
+      .single();
+
+    // Update order status
     const order = await orderService.updateOrderStatus(id, status);
 
-    // Send delivery email when status changes to 'delivered'
-    if (status === 'delivered' && order) {
+    // Send status update email (non-blocking) - only if status actually changed
+    if (order && oldOrder && oldOrder.order_status !== status) {
       try {
-        // Fetch user email from profiles/users table
-        const { supabase } = await import('../config/supabase.js');
+        // Fetch user email
         const { data: userData } = await supabase
-          .from('users')
-          .select('email, name')
+          .from('auth.users')
+          .select('email, raw_user_meta_data')
           .eq('id', order.user_id)
           .single();
 
-        if (userData?.email) {
-          sendOrderDeliveredEmail({
-            name: userData.name || userData.email.split('@')[0],
-            email: userData.email,
-            orderId: order.display_order_id || id.slice(0, 8).toUpperCase(),
+        const userEmail = userData?.email || order.guest_email;
+        const userName = userData?.raw_user_meta_data?.full_name || 
+                        userData?.email?.split('@')[0] || 
+                        'Customer';
+
+        if (userEmail) {
+          sendOrderStatusUpdateEmail({
+            name: userName,
+            email: userEmail,
+            orderId: order.id,
+            displayOrderId: order.display_order_id || order.id?.slice(0, 8).toUpperCase(),
+            status,
             total: order.total_amount,
-          }).catch(err => console.error('Delivery email error:', err.message));
+            trackingNumber: tracking_number || null,
+            courierName: courier_name || null,
+            trackingUrl: tracking_url || null,
+            estimatedDelivery: estimated_delivery || null,
+            relatedOrderId: order.id,
+            relatedUserId: order.user_id,
+          }).catch(err => console.error(`Order status email error:`, err.message));
         }
       } catch (emailErr) {
-        console.error('Delivery email setup error:', emailErr.message);
+        console.error('Order status email setup error:', emailErr.message);
       }
     }
 

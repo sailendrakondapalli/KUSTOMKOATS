@@ -25,11 +25,13 @@ import categoryShowcaseRoutes from './routes/category-showcase.js';
 import subcategoriesRoutes from './routes/subcategories.js';
 import adminUsersRoutes from './routes/adminUsers.js';
 import ftpUploadRoutes from './routes/ftpUpload.js';
+import emailRoutes from './routes/emails.js';
 
 // Load environment variables
 dotenv.config();
 
 console.log('[SERVER] FTP Upload Routes loaded:', !!ftpUploadRoutes);
+console.log('[SERVER] Email Routes loaded:', !!emailRoutes);
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -120,7 +122,9 @@ app.use('/api/categories', categoriesRoutes);
 app.use('/api/subcategories', subcategoriesRoutes);
 app.use('/api/admin/users', adminUsersRoutes);
 app.use('/api/ftp', ftpUploadRoutes);
+app.use('/api/emails', emailRoutes);
 console.log('[SERVER] ✅ FTP routes registered at /api/ftp');
+console.log('[SERVER] ✅ Email routes registered at /api/emails');
 
 // 404 handler
 app.use((req, res) => {
@@ -145,6 +149,15 @@ app.listen(PORT, () => {
 ║   Frontend URL: ${process.env.FRONTEND_URL || 'http://localhost:5173'} ║
 ╚═══════════════════════════════════════════════╝
   `);
+
+  // Start email queue processor
+  import('./src/services/emailQueueProcessor.js')
+    .then(({ startEmailQueueProcessor }) => {
+      startEmailQueueProcessor(60000); // Process every 60 seconds
+    })
+    .catch(err => {
+      console.error('❌ Failed to start email queue processor:', err);
+    });
 });
 
 // Graceful shutdown

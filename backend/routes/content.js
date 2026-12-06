@@ -9,7 +9,7 @@ import {
   sendContactConfirmation,
   sendEnquiryEmail,
   sendEnquiryConfirmation,
-} from '../src/services/emailService.js';
+} from '../src/services/emailServiceEnhanced.js';
 
 const router = express.Router();
 

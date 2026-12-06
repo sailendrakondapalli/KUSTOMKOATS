@@ -3,6 +3,10 @@ import { body, param, query } from 'express-validator';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { handleValidationErrors } from '../middleware/validation.js';
+import { 
+  sendWholesaleApplicationAdminEmail,
+  sendWholesaleApplicationConfirmation 
+} from '../src/services/emailServiceEnhanced.js';
 
 const router = express.Router();
 
@@ -31,6 +35,26 @@ router.post('/apply',
         .single();
 
       if (error) throw error;
+
+      // Send emails (non-blocking)
+      Promise.all([
+        sendWholesaleApplicationAdminEmail({
+          applicationId: data.id,
+          businessName: applicationData.business_name,
+          contactPerson: applicationData.contact_person,
+          email: applicationData.email,
+          phone: applicationData.phone,
+          businessType: applicationData.business_type,
+          gstNumber: applicationData.gst_number,
+          estimatedOrderVolume: applicationData.estimated_order_volume,
+        }),
+        sendWholesaleApplicationConfirmation({
+          businessName: applicationData.business_name,
+          contactPerson: applicationData.contact_person,
+          email: applicationData.email,
+          applicationId: data.id,
+        }),
+      ]).catch(err => console.error('Wholesale application email error:', err.message));
 
       res.status(201).json({ 
         success: true, 
@@ -103,6 +127,21 @@ router.patch('/applications/:id',
       const { id } = req.params;
       const { status, notes } = req.body;
 
+      // Get application data before update
+      const { data: application, error: fetchError } = await supabase
+        .from('wholesale_applications')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (fetchError) {
+        if (fetchError.code === 'PGRST116') {
+          return res.status(404).json({ error: 'Application not found' });
+        }
+        throw fetchError;
+      }
+
+      // Update status
       const { data, error } = await supabase
         .from('wholesale_applications')
         .update({ 
@@ -114,13 +153,28 @@ router.patch('/applications/:id',
         .select()
         .single();
 
-      if (error) {
-        if (error.code === 'PGRST116') {
-          return res.status(404).json({ 
-            error: 'Application not found' 
-          });
-        }
-        throw error;
+      if (error) throw error;
+
+      // Send status update emails (non-blocking)
+      if (status === 'approved') {
+        const { sendWholesaleApprovalEmail } = await import('../src/services/emailServiceEnhanced.js');
+        sendWholesaleApprovalEmail({
+          businessName: application.business_name,
+          contactPerson: application.contact_person,
+          email: application.email,
+          applicationId: id,
+          wholesaleDiscount: null, // Add if you have this in your data
+          loginUrl: process.env.FRONTEND_URL + '/login',
+        }).catch(err => console.error('Approval email error:', err.message));
+      } else if (status === 'rejected') {
+        const { sendWholesaleRejectionEmail } = await import('../src/services/emailServiceEnhanced.js');
+        sendWholesaleRejectionEmail({
+          businessName: application.business_name,
+          contactPerson: application.contact_person,
+          email: application.email,
+          applicationId: id,
+          reason: notes || null,
+        }).catch(err => console.error('Rejection email error:', err.message));
       }
 
       res.json({ 
