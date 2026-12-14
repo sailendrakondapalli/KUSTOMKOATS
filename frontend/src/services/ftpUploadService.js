@@ -5,16 +5,22 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 /**
  * Upload a file to Hostinger via FTP through the backend API
  * @param {File} file - The file to upload
- * @param {string} folder - Subfolder (products, categories, subcategories)
+ * @param {string} folder - Subfolder (products, categories, subcategories, banners)
+ * @param {Object} options - Additional options (category, subcategory, sku)
  * @returns {Promise<string>} Public URL of the uploaded file
  */
-export async function uploadToHostinger(file, folder = 'products') {
+export async function uploadToHostinger(file, folder = 'products', options = {}) {
   const { data: { session } } = await supabase.auth.getSession()
   if (!session?.access_token) throw new Error('Not authenticated')
 
   const formData = new FormData()
   formData.append('file', file)
   formData.append('folder', folder)
+  
+  // Add hierarchical folder structure for products
+  if (options.category) formData.append('category', options.category)
+  if (options.subcategory) formData.append('subcategory', options.subcategory)
+  if (options.sku) formData.append('sku', options.sku)
 
   const response = await fetch(`${API_BASE}/ftp/upload`, {
     method: 'POST',

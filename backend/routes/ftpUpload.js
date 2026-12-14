@@ -27,16 +27,31 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
     }
 
     const folder = req.body.folder || 'products';
+    const category = req.body.category || '';
+    const subcategory = req.body.subcategory || '';
+    const sku = req.body.sku || '';
+    
     const ext = path.extname(req.file.originalname).toLowerCase();
     const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
 
-    const publicUrl = await uploadToHostinger(req.file.buffer, folder, filename);
+    // Build hierarchical path for products: products/Category/Subcategory/SKU/filename
+    let uploadFolder = folder;
+    if (folder === 'products' && category && subcategory && sku) {
+      // Sanitize folder names (remove special characters, spaces to hyphens)
+      const sanitize = (str) => str.replace(/[^a-zA-Z0-9-_]/g, '-').replace(/--+/g, '-');
+      const catFolder = sanitize(category);
+      const subFolder = sanitize(subcategory);
+      const skuFolder = sanitize(sku);
+      uploadFolder = `products/${catFolder}/${subFolder}/${skuFolder}`;
+    }
+
+    const publicUrl = await uploadToHostinger(req.file.buffer, uploadFolder, filename);
 
     res.json({
       success: true,
       url: publicUrl,
       filename,
-      folder,
+      folder: uploadFolder,
     });
   } catch (err) {
     console.error('[FTP Upload Error]', err);

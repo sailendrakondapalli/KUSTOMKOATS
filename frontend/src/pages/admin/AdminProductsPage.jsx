@@ -591,8 +591,12 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
     
     setUploadingIdx(idx)
     try {
-      // Upload to Hostinger via FTP through backend API
-      const publicUrl = await uploadToHostinger(file, 'products')
+      // Upload to Hostinger via FTP through backend API with hierarchical folder structure
+      const publicUrl = await uploadToHostinger(file, 'products', {
+        category: form.category || 'Uncategorized',
+        subcategory: form.subcategory || 'General',
+        sku: form.sku || form.custom_id || `product-${Date.now()}`
+      })
       const imgs = [...form.images]
       if (idx < imgs.length) imgs[idx] = publicUrl
       else imgs.push(publicUrl)
