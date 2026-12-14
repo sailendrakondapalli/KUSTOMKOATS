@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import {
   Plus, Edit2, Trash2, Save, X, Search,
   Package, ShoppingBag, Tag, Users, TrendingUp,
-  Image, Upload, ChevronDown, GripVertical,
+  Image as ImageIcon, Upload, ChevronDown, GripVertical,
   DollarSign, AlertCircle, CheckCircle, BarChart2
 } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
