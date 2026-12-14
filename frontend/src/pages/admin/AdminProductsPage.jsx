@@ -653,13 +653,13 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
         size: form.size || null,
         hsn_code: form.hsn_code || '32089090',
         usage_steps: form.usageSteps && form.usageSteps.length > 0 ? form.usageSteps : [],
+        sku: form.sku || null, // Always include SKU - required for image uploads
         ...(includeOptional && {
           original_price:  form.original_price  ? parseFloat(form.original_price)  : null,
           wholesale_price: form.wholesale_price ? parseFloat(form.wholesale_price) : null,
           dealer_price:    form.dealer_price    ? parseFloat(form.dealer_price)    : null,
           custom_id: form.custom_id || null,
           display_product_id: form.display_product_id || null,
-          sku: form.sku || null,
           brand: form.brand || null,
           colour: form.colour || null,
           finish: form.finish || null,
@@ -1036,7 +1036,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                     <label style={S.label}>Description</label>
                     <textarea
                       style={{ ...S.input, height: 100, resize: 'vertical' }}
-                      value={form.description}
+                      value={form.description || ''}
                       onChange={e => setField('description', e.target.value)}
                       placeholder="Describe the product..."
                     />
@@ -1310,7 +1310,7 @@ function ProductsTab({ products, categories, onRefresh }) {
                       onChange={() => toggleOne(p.id)}
                       style={{ cursor: 'pointer', width: 15, height: 15, accentColor: '#CA2A31' }}
                     />
-                  </td>                  <td style={{ padding: '12px 16px' }}>
+                  </td><td style={{ padding: '12px 16px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                       {p.images?.[0] ? (
                         <img src={p.images[0]} alt="" style={{ width: 40, height: 40, borderRadius: 7, objectFit: 'cover', flexShrink: 0, border: '1px solid #E5E5E5' }} onError={e => e.target.style.display = 'none'} />

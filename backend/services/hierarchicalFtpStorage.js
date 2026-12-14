@@ -65,6 +65,7 @@ async function getProductDetails(productId) {
     .select(`
       id,
       sku,
+      custom_id,
       subcategory_id,
       subcategories (
         id,
@@ -83,8 +84,11 @@ async function getProductDetails(productId) {
     throw new Error(`Product not found: ${productId}`);
   }
 
-  if (!data.sku) {
-    throw new Error(`Product ${productId} has no SKU`);
+  // Use sku or fallback to custom_id
+  const skuValue = data.sku || data.custom_id;
+  
+  if (!skuValue) {
+    throw new Error(`Product ${productId} has no SKU or Custom ID`);
   }
 
   if (!data.subcategory_id || !data.subcategories) {
@@ -93,7 +97,7 @@ async function getProductDetails(productId) {
 
   return {
     productId: data.id,
-    sku: data.sku,
+    sku: skuValue, // Use sku or custom_id
     subcategoryId: data.subcategories.id,
     subcategoryName: data.subcategories.name,
     categoryId: data.subcategories.categories.id,
