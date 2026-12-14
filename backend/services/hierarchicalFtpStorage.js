@@ -168,8 +168,12 @@ export async function uploadProductMedia(buffer, productId, mediaType, originalF
   const productDetails = await getProductDetails(productId);
   const { categoryName, subcategoryName, sku } = productDetails;
 
+  // Debug logging
+  console.log(`[FTP Debug] Product details:`, { categoryName, subcategoryName, sku, productId });
+
   // Build hierarchical path using human-readable names
   const relativePath = buildHierarchicalPath(categoryName, subcategoryName, sku);
+  console.log(`[FTP Debug] Built path:`, relativePath);
   const remotePath = `${FTP_UPLOAD_DIR}/${relativePath}`;
 
   // Generate unique filename to prevent conflicts
