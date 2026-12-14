@@ -27,22 +27,23 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
     }
 
     const folder = req.body.folder || 'products';
-    const category = req.body.category || '';
-    const subcategory = req.body.subcategory || '';
+    const categoryId = req.body.categoryId || ''; // Category UUID
+    const subcategoryId = req.body.subcategoryId || ''; // Subcategory UUID
     const sku = req.body.sku || '';
+    const productId = req.body.productId || ''; // Product UUID
     
     const ext = path.extname(req.file.originalname).toLowerCase();
     const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
 
-    // Build hierarchical path for products: products/Category/Subcategory/SKU/filename
+    // Build hierarchical path using UUIDs: products/{categoryUUID}/{subcategoryUUID}/{SKU}/{productUUID}/filename
+    // All IDs are constant UUIDs - 100% stable even if names change
     let uploadFolder = folder;
-    if (folder === 'products' && category && subcategory && sku) {
-      // Sanitize folder names (remove special characters, spaces to hyphens)
+    if (folder === 'products' && categoryId && subcategoryId && sku && productId) {
+      // Sanitize only SKU (UUIDs don't need sanitization)
       const sanitize = (str) => str.replace(/[^a-zA-Z0-9-_]/g, '-').replace(/--+/g, '-');
-      const catFolder = sanitize(category);
-      const subFolder = sanitize(subcategory);
       const skuFolder = sanitize(sku);
-      uploadFolder = `products/${catFolder}/${subFolder}/${skuFolder}`;
+      // Use UUIDs directly - they never change even if category/subcategory names change
+      uploadFolder = `products/${categoryId}/${subcategoryId}/${skuFolder}/${productId}`;
     }
 
     const publicUrl = await uploadToHostinger(req.file.buffer, uploadFolder, filename);

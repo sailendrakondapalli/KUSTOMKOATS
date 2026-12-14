@@ -591,11 +591,24 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
     
     setUploadingIdx(idx)
     try {
-      // Upload to Hostinger via FTP through backend API with hierarchical folder structure
+      // Find category and subcategory UUIDs from their names
+      const categoryObj = dbCategories.find(c => 
+        c.name.toLowerCase() === (form.category || '').toLowerCase() ||
+        c.slug === (form.category || '').toLowerCase().replace(/\s+/g, '-')
+      )
+      const subcategoryObj = allSubcategories.find(s => 
+        s.id === form.subcategory_id || 
+        s.name.toLowerCase() === (form.subcategory || '').toLowerCase()
+      )
+      
+      // Upload to Hostinger with UUID-based hierarchical structure
+      // Path: /products/{categoryUUID}/{subcategoryUUID}/{SKU}/{productUUID}/image.webp
+      // UUIDs never change even if category/subcategory names are updated
       const publicUrl = await uploadToHostinger(file, 'products', {
-        category: form.category || 'Uncategorized',
-        subcategory: form.subcategory || 'General',
-        sku: form.sku || form.custom_id || `product-${Date.now()}`
+        categoryId: categoryObj?.id || 'uncategorized',
+        subcategoryId: subcategoryObj?.id || 'general',
+        sku: form.sku || form.custom_id || 'No-SKU',
+        productId: form.id || `temp-${Date.now()}` // Use existing product ID or temporary ID
       })
       const imgs = [...form.images]
       if (idx < imgs.length) imgs[idx] = publicUrl

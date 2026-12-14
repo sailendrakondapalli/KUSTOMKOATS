@@ -6,7 +6,7 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
  * Upload a file to Hostinger via FTP through the backend API
  * @param {File} file - The file to upload
  * @param {string} folder - Subfolder (products, categories, subcategories, banners)
- * @param {Object} options - Additional options (category, subcategory, sku)
+ * @param {Object} options - Additional options (categoryId, subcategoryId, sku, productId - all UUIDs)
  * @returns {Promise<string>} Public URL of the uploaded file
  */
 export async function uploadToHostinger(file, folder = 'products', options = {}) {
@@ -17,10 +17,12 @@ export async function uploadToHostinger(file, folder = 'products', options = {})
   formData.append('file', file)
   formData.append('folder', folder)
   
-  // Add hierarchical folder structure for products
-  if (options.category) formData.append('category', options.category)
-  if (options.subcategory) formData.append('subcategory', options.subcategory)
+  // Add hierarchical folder structure using UUIDs: {categoryUUID}/{subcategoryUUID}/{SKU}/{productUUID}
+  // UUIDs are constant and never change, even if category/subcategory names are updated
+  if (options.categoryId) formData.append('categoryId', options.categoryId)
+  if (options.subcategoryId) formData.append('subcategoryId', options.subcategoryId)
   if (options.sku) formData.append('sku', options.sku)
+  if (options.productId) formData.append('productId', options.productId)
 
   const response = await fetch(`${API_BASE}/ftp/upload`, {
     method: 'POST',
