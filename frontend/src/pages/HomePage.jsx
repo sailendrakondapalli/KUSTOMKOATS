@@ -291,13 +291,15 @@ function FeaturedCategoriesSection() {
     loadCategoryData()
   }, [])
 
-  const categories = dbCategories.map(cat => ({
-    title: cat.name,
-    slug: cat.slug,
-    image: cat.image_url || '/categories/image.png',
-    link: `/category/${cat.slug}`,
-    product: categoryProducts[cat.name] || null,
-  }))
+  const categories = dbCategories
+    .filter(cat => cat.name.toLowerCase() !== 'wholesale') // Exclude Wholesale category
+    .map(cat => ({
+      title: cat.name,
+      slug: cat.slug,
+      image: cat.image_url || '/categories/image.png',
+      link: `/category/${cat.slug}`,
+      product: categoryProducts[cat.name] || null,
+    }))
 
   // Auto-scroll the mobile carousel
   useEffect(() => {

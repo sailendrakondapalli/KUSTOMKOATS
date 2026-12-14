@@ -80,68 +80,85 @@ function DefaultHeroBanner({ subcategory, categorySlug }) {
 }
 
 function ProductCard({ product, onAddToCart, onToggleWishlist, inWishlist }) {
-  const discountPct = product.original_price && product.original_price > product.price
-    ? Math.round((1 - product.price / product.original_price) * 100)
-    : null
-
   return (
-    <Link to={`/products/${product.id}`} style={{ textDecoration: 'none', display: 'block' }}>
-      <div style={{ border: '1px solid #E5E5E5', borderRadius: 10, overflow: 'hidden', background: '#FFF', transition: 'all 0.2s', cursor: 'pointer', height: '100%' }}
-        onMouseEnter={e => { e.currentTarget.style.borderColor = '#CA2A31'; e.currentTarget.style.boxShadow = '0 6px 24px rgba(0,0,0,0.08)'; e.currentTarget.style.transform = 'translateY(-2px)' }}
-        onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E5E5'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.transform = 'translateY(0)' }}>
-
-        {/* Image */}
-        <div style={{ aspectRatio: '1', background: '#F8F8F8', position: 'relative', overflow: 'hidden' }}>
-          {product.images?.[0] ? (
-            <img src={product.images[0]} alt={product.name}
-              style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s' }}
-              loading="lazy"
-              onError={e => { e.target.style.display = 'none' }} />
-          ) : (
-            <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <span style={{ fontSize: '2.5rem', opacity: 0.1 }}>🎨</span>
-            </div>
-          )}
-          {discountPct && (
-            <span style={{ position: 'absolute', top: 10, left: 10, background: '#CA2A31', color: '#FFF', fontSize: '0.6875rem', fontWeight: 700, padding: '3px 8px', borderRadius: 4, fontFamily: "'Inter', sans-serif" }}>
-              -{discountPct}%
-            </span>
-          )}
-          {/* Wishlist button */}
-          <button
-            onClick={e => { e.preventDefault(); e.stopPropagation(); onToggleWishlist(product) }}
-            style={{ position: 'absolute', top: 8, right: 8, background: inWishlist ? '#CA2A31' : 'rgba(255,255,255,0.9)', border: 'none', borderRadius: '50%', width: 32, height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', boxShadow: '0 2px 8px rgba(0,0,0,0.1)' }}>
-            <Heart size={15} style={{ color: inWishlist ? '#FFF' : '#888', fill: inWishlist ? '#FFF' : 'none' }} />
-          </button>
+    <Link to={`/products/${product.id}`} style={{ textDecoration: 'none', display: 'block' }} className="group">
+      <div>
+        {/* Product Image */}
+        <div style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', borderRadius: '0.5rem', marginBottom: '1rem' }}>
+          <img 
+            src={product.images?.[0] || '/categories/image.png'}
+            alt={product.name}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s' }}
+            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.1)'}
+            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+            loading="lazy"
+            onError={(e) => {
+              e.target.src = '/categories/image.png'
+            }}
+          />
         </div>
-
-        {/* Info */}
-        <div style={{ padding: '14px 16px 16px' }}>
-          {product.subcategory && (
-            <p style={{ color: '#CA2A31', fontSize: '0.6875rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', fontFamily: "'Inter', sans-serif", margin: '0 0 4px' }}>
-              {product.subcategory}
-            </p>
-          )}
-          <h3 style={{ color: '#000', fontFamily: "'Inter', sans-serif", fontSize: '0.9375rem', fontWeight: 600, margin: '0 0 10px', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-            {product.name}
-          </h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-            <span style={{ color: '#000', fontSize: '1rem', fontWeight: 700, fontFamily: "'Inter', sans-serif" }}>
-              ₹{product.price?.toLocaleString('en-IN')}
-            </span>
-            {product.original_price && product.original_price > product.price && (
-              <span style={{ color: '#AAA', fontSize: '0.8125rem', fontFamily: "'Inter', sans-serif", textDecoration: 'line-through' }}>
-                ₹{product.original_price?.toLocaleString('en-IN')}
-              </span>
-            )}
-          </div>
-          <button
-            onClick={e => { e.preventDefault(); e.stopPropagation(); onAddToCart(product) }}
-            style={{ width: '100%', padding: '9px', background: '#000', border: 'none', borderRadius: 6, color: '#FFF', fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, fontFamily: "'Inter', sans-serif", transition: 'background 0.15s' }}
-            onMouseEnter={e => e.currentTarget.style.background = '#CA2A31'}
-            onMouseLeave={e => e.currentTarget.style.background = '#000'}>
-            <ShoppingCart size={14} /> Add to Cart
-          </button>
+        
+        {/* Product Name */}
+        <h3 
+          style={{ 
+            fontFamily: "'Inter', sans-serif", 
+            fontSize: 'clamp(1rem, 2vw, 1.25rem)',
+            fontWeight: 700,
+            color: "#000000",
+            lineHeight: "1.4",
+            marginBottom: '0.5rem',
+            transition: 'color 0.3s'
+          }}
+          onMouseEnter={e => e.currentTarget.style.color = '#CA2A31'}
+          onMouseLeave={e => e.currentTarget.style.color = '#000000'}
+        >
+          {product.name}
+        </h3>
+        
+        {/* Category */}
+        <p 
+          style={{ 
+            fontFamily: "'Inter', sans-serif", 
+            fontSize: 'clamp(0.75rem, 1.5vw, 0.875rem)',
+            color: "#666666",
+            marginBottom: '0.75rem'
+          }}
+        >
+          {product.category}
+        </p>
+        
+        {/* Price */}
+        {product.price && (
+          <p 
+            style={{ 
+              fontFamily: "'Inter', sans-serif", 
+              fontSize: 'clamp(1rem, 2vw, 1.125rem)',
+              fontWeight: 700,
+              color: "#000000",
+              marginBottom: '0.75rem'
+            }}
+          >
+            ₹{product.price.toLocaleString('en-IN')}
+          </p>
+        )}
+        
+        {/* Know More Link */}
+        <div
+          style={{ 
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            fontFamily: "'Inter', sans-serif", 
+            fontSize: 'clamp(0.75rem, 1.5vw, 0.875rem)',
+            fontWeight: 500,
+            color: "#CA2A31",
+            transition: 'gap 0.3s'
+          }}
+          onMouseEnter={e => e.currentTarget.style.gap = '0.75rem'}
+          onMouseLeave={e => e.currentTarget.style.gap = '0.5rem'}
+        >
+          Know More
+          <ArrowRight size={14} />
         </div>
       </div>
     </Link>
@@ -337,7 +354,7 @@ export default function SubcategoryPage() {
           </div>
         ) : (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 20 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '3rem' }}>
               {products.map(product => (
                 <ProductCard
                   key={product.id}

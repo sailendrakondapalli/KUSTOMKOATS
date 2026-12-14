@@ -55,7 +55,7 @@ function GridCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWhol
     <motion.div
       whileHover={{ y: -6 }}
       transition={{ duration: 0.4, ease: [0.4, 0, 0.2, 1] }}
-      className="group relative bg-white border border-gray-200 rounded-lg overflow-hidden flex flex-col h-full hover:border-[#CA2A31] hover:shadow-lg transition-all"
+      className="group relative bg-white rounded-lg overflow-hidden flex flex-col h-full transition-all"
     >
       <Link to={`/products/${product.id}`} className="flex flex-col flex-1">
         {/* Image Container */}
@@ -208,7 +208,7 @@ function ListCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWhol
     <motion.div
       whileHover={{ x: 4 }}
       transition={{ duration: 0.3, ease: [0.4, 0, 0.2, 1] }}
-      className="group relative bg-white border border-gray-200 rounded-lg transition-all duration-300 overflow-hidden hover:border-[#CA2A31] hover:shadow-lg">
+      className="group relative bg-white rounded-lg transition-all duration-300 overflow-hidden">
       <Link to={`/products/${product.id}`}>
         <div className="flex items-stretch gap-4 p-4">
           {/* Image */}
