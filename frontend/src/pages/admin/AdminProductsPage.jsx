@@ -587,34 +587,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
     }
     if (file.size > 20 * 1024 * 1024) return toast.error('File must be < 20MB')
     
-    // Validate dimensions for 2nd image slot (index 1)
-    if (idx === 1 && file.type.startsWith('image/')) {
-      try {
-        const dimensions = await new Promise((resolve, reject) => {
-          const img = new Image()
-          img.onload = () => resolve({ width: img.width, height: img.height })
-          img.onerror = () => reject(new Error('Failed to load image'))
-          img.src = URL.createObjectURL(file)
-        })
-        
-        // Check if dimensions match required specs (1600x902 or 16:9 aspect ratio)
-        const aspectRatio = dimensions.width / dimensions.height
-        const targetAspectRatio = 16 / 9
-        const tolerance = 0.01 // Allow small tolerance
-        
-        if (Math.abs(aspectRatio - targetAspectRatio) > tolerance) {
-          return toast.error(`2nd image must be 16:9 aspect ratio (e.g., 1600×902). Current: ${dimensions.width}×${dimensions.height}`)
-        }
-        
-        // Optional: Check exact dimensions if you want to enforce it strictly
-        if (dimensions.width < 1600 || dimensions.height < 902) {
-          return toast.error(`2nd image should be at least 1600×902 pixels. Current: ${dimensions.width}×${dimensions.height}`)
-        }
-      } catch (err) {
-        console.error('Dimension validation error:', err)
-        return toast.error('Failed to validate image dimensions')
-      }
-    }
+    // No dimension validation - removed to allow flexible image sizes
     
     setUploadingIdx(idx)
     try {

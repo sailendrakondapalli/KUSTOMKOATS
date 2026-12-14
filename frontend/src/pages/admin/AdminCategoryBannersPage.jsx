@@ -3,8 +3,8 @@ import { Helmet } from 'react-helmet-async'
 import {
   Plus, Edit2, Trash2, Save, X, Upload, Eye, EyeOff, Image as ImageIcon, Monitor, Smartphone
 } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
 import { categoriesAPI } from '../../services/apiClient'
+import { uploadToHostinger } from '../../services/ftpUploadService'
 import KKAdminLayout from '../../components/admin/KKAdminLayout'
 import toast from 'react-hot-toast'
 
@@ -147,12 +147,8 @@ export default function AdminCategoryBannersPage() {
     
     setUploadingField(field)
     try {
-      const ext = file.name.split('.').pop()
-      const path = `banners/cat-${field}-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`
-      const { error } = await supabase.storage.from('product-images').upload(path, file, { upsert: false })
-      if (error) throw error
-      const { data: { publicUrl } } = supabase.storage.from('product-images').getPublicUrl(path)
-      setForm(f => ({ ...f, [`${field}_image_url`]: publicUrl }))
+      const url = await uploadToHostinger(file, 'banners')
+      setForm(f => ({ ...f, [`${field}_image_url`]: url }))
       toast.success('Image uploaded!')
     } catch (err) {
       toast.error(err.message || 'Upload failed')

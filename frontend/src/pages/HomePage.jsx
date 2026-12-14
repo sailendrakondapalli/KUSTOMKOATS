@@ -1268,17 +1268,17 @@ function CTASection() {
             Ready to Transform Your Project?
           </h3>
           <p className="text-lg mb-8 max-w-2xl mx-auto" style={{ color: "#666666", fontFamily: "'Inter', sans-serif" }}>
-            Join our wholesale program for special pricing and technical support, or browse our complete catalog
+            Browse our complete catalog and discover premium automotive coatings
           </p>
           
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
             <Link
-              to="/wholesale/why-partner"
+              to="/shop"
               className="inline-flex items-center gap-2 bg-[#CA2A31] hover:bg-[#CC0000] text-white px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
               style={{ fontFamily: "'Inter', sans-serif" }}
             >
               <Star size={20} />
-              Become a Partner
+              Explore Products
             </Link>
             
             <Link
