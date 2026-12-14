@@ -595,6 +595,12 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
       return
     }
     
+    // Check if SKU exists - required for hierarchical FTP folder structure
+    if (!form.sku && !form.custom_id) {
+      toast.error('Please add a SKU or Custom ID and save the product before uploading images')
+      return
+    }
+    
     setUploadingIdx(idx)
     try {
       // Find category and subcategory UUIDs from their names
@@ -1046,7 +1052,15 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                   <div style={{ padding: '12px 16px', background: '#FFF3CD', border: '1px solid #FFC107', borderRadius: 8, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
                     <AlertCircle size={18} style={{ color: '#F59E0B', flexShrink: 0 }} />
                     <p style={{ fontSize: '0.8125rem', color: '#856404', fontFamily: "'Inter', sans-serif", margin: 0 }}>
-                      <strong>Save the product first</strong> to enable image uploads. Fill in the basic details and click "Save Product" below.
+                      <strong>Save the product first</strong> to enable image uploads. Fill in the basic details (including SKU) and click "Save Product" below.
+                    </p>
+                  </div>
+                )}
+                {form.id && !form.sku && !form.custom_id && (
+                  <div style={{ padding: '12px 16px', background: '#FFF3CD', border: '1px solid #FFC107', borderRadius: 8, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <AlertCircle size={18} style={{ color: '#F59E0B', flexShrink: 0 }} />
+                    <p style={{ fontSize: '0.8125rem', color: '#856404', fontFamily: "'Inter', sans-serif", margin: 0 }}>
+                      <strong>SKU or Custom ID required</strong> for image uploads. Add a SKU in the Details tab and save the product.
                     </p>
                   </div>
                 )}
