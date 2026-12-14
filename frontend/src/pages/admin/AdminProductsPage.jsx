@@ -589,6 +589,12 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
     
     // No dimension validation - removed to allow flexible image sizes
     
+    // If this is a new product (no ID yet), save it first to get a real product ID
+    if (!form.id) {
+      toast.error('Please save the product first before uploading images')
+      return
+    }
+    
     setUploadingIdx(idx)
     try {
       // Find category and subcategory UUIDs from their names
@@ -608,7 +614,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
         categoryId: categoryObj?.id || 'uncategorized',
         subcategoryId: subcategoryObj?.id || 'general',
         sku: form.sku || form.custom_id || 'No-SKU',
-        productId: form.id || `temp-${Date.now()}` // Use existing product ID or temporary ID
+        productId: form.id // Now guaranteed to be a real product ID
       })
       const imgs = [...form.images]
       if (idx < imgs.length) imgs[idx] = publicUrl
@@ -674,7 +680,9 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
           const { data: row, error } = await supabase.from('products').insert(data).select().single()
           if (error) throw error
           productId = row.id
-          toast.success('Product created!')
+          // Update form state with the new product ID so images can be uploaded
+          setField('id', row.id)
+          toast.success('Product created! You can now upload images.')
         }
       }
 
@@ -1034,6 +1042,14 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
             {/* ── IMAGES TAB ── */}
             {activeTab === 'images' && (
               <div>
+                {!form.id && (
+                  <div style={{ padding: '12px 16px', background: '#FFF3CD', border: '1px solid #FFC107', borderRadius: 8, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <AlertCircle size={18} style={{ color: '#F59E0B', flexShrink: 0 }} />
+                    <p style={{ fontSize: '0.8125rem', color: '#856404', fontFamily: "'Inter', sans-serif", margin: 0 }}>
+                      <strong>Save the product first</strong> to enable image uploads. Fill in the basic details and click "Save Product" below.
+                    </p>
+                  </div>
+                )}
                 <p style={{ fontSize: '0.8125rem', color: '#666666', fontFamily: "'Inter', sans-serif", marginBottom: 16 }}>
                   Upload images or paste public URLs. First image is the main product image.
                 </p>
@@ -1059,10 +1075,12 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                               <span style={{ fontSize: '0.6875rem' }}>Uploading...</span>
                             </div>
                           ) : (
-                            <label style={{ cursor: 'pointer', textAlign: 'center', color: '#CCCCCC', padding: 12 }}>
+                            <label style={{ cursor: form.id ? 'pointer' : 'not-allowed', textAlign: 'center', color: form.id ? '#CCCCCC' : '#E0E0E0', padding: 12, opacity: form.id ? 1 : 0.5 }}>
                               <Upload size={24} style={{ margin: '0 auto 4px', display: 'block' }} />
-                              <span style={{ fontSize: '0.6875rem', fontFamily: "'Inter', sans-serif" }}>Upload</span>
-                              <input type="file" accept="image/*,video/*" style={{ display: 'none' }} onChange={e => handleImageUpload(e, idx)} />
+                              <span style={{ fontSize: '0.6875rem', fontFamily: "'Inter', sans-serif" }}>
+                                {form.id ? 'Upload' : 'Save first'}
+                              </span>
+                              {form.id && <input type="file" accept="image/*,video/*" style={{ display: 'none' }} onChange={e => handleImageUpload(e, idx)} />}
                             </label>
                           )}
                         </div>
