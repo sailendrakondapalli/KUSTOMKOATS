@@ -4,9 +4,10 @@ const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
 
 /**
  * Upload a file to Hostinger via FTP through the backend API
+ * Uses hierarchical storage with human-readable category/subcategory names
  * @param {File} file - The file to upload
  * @param {string} folder - Subfolder (products, categories, subcategories, banners)
- * @param {Object} options - Additional options (categoryId, subcategoryId, sku, productId - all UUIDs)
+ * @param {Object} options - Additional options (productId required for hierarchical storage)
  * @returns {Promise<string>} Public URL of the uploaded file
  */
 export async function uploadToHostinger(file, folder = 'products', options = {}) {
@@ -15,10 +16,28 @@ export async function uploadToHostinger(file, folder = 'products', options = {})
 
   const formData = new FormData()
   formData.append('file', file)
-  formData.append('folder', folder)
   
-  // Add hierarchical folder structure using UUIDs: {categoryUUID}/{subcategoryUUID}/{SKU}/{productUUID}
-  // UUIDs are constant and never change, even if category/subcategory names are updated
+  // For product uploads, use hierarchical storage with names
+  // Path will be: kustom_koats/{categoryName}/{subcategoryName}/{sku}/
+  if (folder === 'products' && options.productId) {
+    formData.append('productId', options.productId)
+    formData.append('mediaType', 'images') // or 'video' based on file type
+    
+    const response = await fetch(`${API_BASE}/product-media/upload`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${session.access_token}`,
+      },
+      body: formData,
+    })
+
+    const result = await response.json()
+    if (!response.ok) throw new Error(result.message || 'Upload failed')
+    return result.url
+  }
+  
+  // For other folders (categories, banners, etc.), use simple upload
+  formData.append('folder', folder)
   if (options.categoryId) formData.append('categoryId', options.categoryId)
   if (options.subcategoryId) formData.append('subcategoryId', options.subcategoryId)
   if (options.sku) formData.append('sku', options.sku)
