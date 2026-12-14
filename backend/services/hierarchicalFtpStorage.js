@@ -1,0 +1,423 @@
+import * as ftp from 'basic-ftp';
+import { Readable } from 'stream';
+import path from 'path';
+import { createClient } from '@supabase/supabase-js';
+
+const FTP_CONFIG = {
+  host: process.env.FTP_HOST || '46.202.161.242',
+  port: parseInt(process.env.FTP_PORT || '21'),
+  user: process.env.FTP_USER || 'u901275346.kustomkoats.in',
+  password: process.env.FTP_PASSWORD,
+  secure: false,
+};
+
+const PUBLIC_FILE_URL = process.env.PUBLIC_FILE_URL || 'https://www.kustomkoats.in/uploads';
+const FTP_UPLOAD_DIR = '/public_html/uploads';
+const BASE_DIR = 'kustom_koats';
+
+const supabase = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+/**
+ * Get FTP client connection
+ */
+async function getFTPClient() {
+  const client = new ftp.Client();
+  client.ftp.verbose = process.env.NODE_ENV === 'development';
+  await client.access(FTP_CONFIG);
+  return client;
+}
+
+/**
+ * Sanitize filename to prevent path traversal and invalid characters
+ */
+function sanitizeFilename(filename) {
+  return filename
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .replace(/\.{2,}/g, '.')
+    .substring(0, 255);
+}
+
+/**
+ * Validate file type
+ */
+function validateFileType(filename, allowedTypes) {
+  const ext = path.extname(filename).toLowerCase();
+  const imageTypes = ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.svg'];
+  const videoTypes = ['.mp4', '.webm', '.mov', '.avi'];
+  
+  if (allowedTypes === 'image') {
+    return imageTypes.includes(ext);
+  } else if (allowedTypes === 'video') {
+    return videoTypes.includes(ext);
+  }
+  return false;
+}
+
+/**
+ * Get product details from database
+ */
+async function getProductDetails(productId) {
+  const { data, error } = await supabase
+    .from('products')
+    .select(`
+      id,
+      sku,
+      subcategory_id,
+      subcategories (
+        id,
+        category_id,
+        categories (
+          id
+        )
+      )
+    `)
+    .eq('id', productId)
+    .single();
+
+  if (error || !data) {
+    throw new Error(`Product not found: ${productId}`);
+  }
+
+  if (!data.sku) {
+    throw new Error(`Product ${productId} has no SKU`);
+  }
+
+  if (!data.subcategory_id || !data.subcategories) {
+    throw new Error(`Product ${productId} has no subcategory assigned`);
+  }
+
+  return {
+    productId: data.id,
+    sku: data.sku,
+    subcategoryId: data.subcategories.id,
+    categoryId: data.subcategories.categories.id,
+  };
+}
+
+/**
+ * Build hierarchical path: kustom_koats/{category_uuid}/{subcategory_uuid}/{sku}/media/{type}/
+ */
+function buildHierarchicalPath(categoryId, subcategoryId, sku, mediaType) {
+  if (!categoryId || !subcategoryId || !sku || !mediaType) {
+    throw new Error('Missing required path components');
+  }
+  
+  // Validate mediaType
+  if (!['images', 'video'].includes(mediaType)) {
+    throw new Error('Invalid media type. Must be "images" or "video"');
+  }
+
+  return `${BASE_DIR}/${categoryId}/${subcategoryId}/${sku}/media/${mediaType}`;
+}
+
+/**
+ * Ensure directory exists on FTP server
+ */
+async function ensureDirectoryExists(client, remotePath) {
+  try {
+    await client.ensureDir(remotePath);
+    console.log(`[FTP] Directory ensured: ${remotePath}`);
+  } catch (error) {
+    console.error(`[FTP] Failed to create directory: ${remotePath}`, error);
+    throw new Error(`Failed to create directory: ${error.message}`);
+  }
+}
+
+/**
+ * Upload media file to hierarchical structure
+ * @param {Buffer} buffer - File buffer
+ * @param {string} productId - Product UUID
+ * @param {string} mediaType - 'images' or 'video'
+ * @param {string} originalFilename - Original filename
+ * @returns {Promise<{url: string, path: string, filename: string}>}
+ */
+export async function uploadProductMedia(buffer, productId, mediaType, originalFilename) {
+  // Validate inputs
+  if (!buffer || !productId || !mediaType || !originalFilename) {
+    throw new Error('Missing required parameters for upload');
+  }
+
+  if (!validateFileType(originalFilename, mediaType === 'images' ? 'image' : 'video')) {
+    throw new Error(`Invalid file type for ${mediaType}`);
+  }
+
+  // Get product details from database
+  const productDetails = await getProductDetails(productId);
+  const { categoryId, subcategoryId, sku } = productDetails;
+
+  // Build hierarchical path
+  const relativePath = buildHierarchicalPath(categoryId, subcategoryId, sku, mediaType);
+  const remotePath = `${FTP_UPLOAD_DIR}/${relativePath}`;
+
+  // Generate unique filename to prevent conflicts
+  const ext = path.extname(originalFilename).toLowerCase();
+  const sanitizedBase = sanitizeFilename(path.basename(originalFilename, ext));
+  const timestamp = Date.now();
+  const random = Math.random().toString(36).substring(2, 8);
+  const filename = `${sanitizedBase}_${timestamp}_${random}${ext}`;
+
+  const client = await getFTPClient();
+  try {
+    // Ensure directory structure exists
+    await ensureDirectoryExists(client, remotePath);
+
+    // Upload file
+    const stream = Readable.from(buffer);
+    const remoteFile = `${remotePath}/${filename}`;
+    await client.uploadFrom(stream, remoteFile);
+
+    // Build public URL
+    const publicUrl = `${PUBLIC_FILE_URL}/${relativePath}/${filename}`;
+
+    console.log(`[FTP] Uploaded: ${publicUrl}`);
+
+    return {
+      url: publicUrl,
+      path: `${relativePath}/${filename}`,
+      filename,
+    };
+  } finally {
+    client.close();
+  }
+}
+
+/**
+ * Delete media file from hierarchical structure
+ * @param {string} fileUrl - Full public URL of file to delete
+ * @param {string} productId - Product UUID (for validation)
+ */
+export async function deleteProductMedia(fileUrl, productId) {
+  if (!fileUrl || !fileUrl.includes('/uploads/')) {
+    throw new Error('Invalid file URL');
+  }
+
+  // Extract path from URL
+  const urlPath = fileUrl.replace(PUBLIC_FILE_URL, '');
+  const remotePath = `${FTP_UPLOAD_DIR}${urlPath}`;
+
+  // Validate that URL belongs to this product's hierarchy
+  if (productId) {
+    const productDetails = await getProductDetails(productId);
+    const { categoryId, subcategoryId, sku } = productDetails;
+    const expectedBase = `/${BASE_DIR}/${categoryId}/${subcategoryId}/${sku}/`;
+    
+    if (!urlPath.startsWith(expectedBase)) {
+      throw new Error('File does not belong to this product');
+    }
+  }
+
+  const client = await getFTPClient();
+  try {
+    await client.remove(remotePath);
+    console.log(`[FTP] Deleted: ${remotePath}`);
+  } catch (err) {
+    console.warn(`[FTP] Delete failed (may not exist): ${err.message}`);
+    throw new Error(`Failed to delete file: ${err.message}`);
+  } finally {
+    client.close();
+  }
+}
+
+/**
+ * List all media files for a product
+ * @param {string} productId - Product UUID
+ * @param {string} mediaType - 'images', 'video', or null for all
+ * @returns {Promise<Array<{filename: string, url: string, path: string}>>}
+ */
+export async function listProductMedia(productId, mediaType = null) {
+  const productDetails = await getProductDetails(productId);
+  const { categoryId, subcategoryId, sku } = productDetails;
+
+  const client = await getFTPClient();
+  try {
+    const files = [];
+    const mediaTypes = mediaType ? [mediaType] : ['images', 'video'];
+
+    for (const type of mediaTypes) {
+      const relativePath = buildHierarchicalPath(categoryId, subcategoryId, sku, type);
+      const remotePath = `${FTP_UPLOAD_DIR}/${relativePath}`;
+
+      try {
+        const listing = await client.list(remotePath);
+        for (const item of listing) {
+          if (item.isFile) {
+            files.push({
+              filename: item.name,
+              url: `${PUBLIC_FILE_URL}/${relativePath}/${item.name}`,
+              path: `${relativePath}/${item.name}`,
+              size: item.size,
+              modified: item.modifiedAt,
+              type,
+            });
+          }
+        }
+      } catch (err) {
+        // Directory might not exist yet, that's okay
+        console.log(`[FTP] No files found in ${remotePath}`);
+      }
+    }
+
+    return files;
+  } finally {
+    client.close();
+  }
+}
+
+/**
+ * Migrate existing product media to new hierarchical structure
+ * @param {string} productId - Product UUID
+ * @param {Array<string>} oldImageUrls - Existing image URLs from database
+ * @returns {Promise<{migrated: Array, failed: Array}>}
+ */
+export async function migrateProductMedia(productId, oldImageUrls) {
+  const migrated = [];
+  const failed = [];
+
+  if (!oldImageUrls || oldImageUrls.length === 0) {
+    return { migrated, failed };
+  }
+
+  console.log(`[Migration] Starting migration for product ${productId}, ${oldImageUrls.length} files`);
+
+  for (const oldUrl of oldImageUrls) {
+    try {
+      // Extract old path from URL
+      const oldUrlPath = oldUrl.replace(PUBLIC_FILE_URL, '');
+      const oldRemotePath = `${FTP_UPLOAD_DIR}${oldUrlPath}`;
+      const filename = path.basename(oldUrl);
+
+      // Download file from old location
+      const client = await getFTPClient();
+      const chunks = [];
+      
+      try {
+        await client.downloadTo(
+          {
+            write: (chunk) => chunks.push(chunk),
+            end: () => {},
+          },
+          oldRemotePath
+        );
+      } finally {
+        client.close();
+      }
+
+      const buffer = Buffer.concat(chunks);
+
+      // Upload to new hierarchical location
+      const result = await uploadProductMedia(buffer, productId, 'images', filename);
+
+      migrated.push({
+        oldUrl,
+        newUrl: result.url,
+        filename: result.filename,
+      });
+
+      console.log(`[Migration] ✓ Migrated: ${filename}`);
+    } catch (error) {
+      console.error(`[Migration] ✗ Failed to migrate ${oldUrl}:`, error.message);
+      failed.push({
+        oldUrl,
+        error: error.message,
+      });
+    }
+  }
+
+  return { migrated, failed };
+}
+
+/**
+ * Handle product category/subcategory/SKU change
+ * Updates file paths in FTP when product metadata changes
+ * @param {string} productId - Product UUID
+ * @param {Object} oldDetails - {categoryId, subcategoryId, sku}
+ * @param {Object} newDetails - {categoryId, subcategoryId, sku}
+ */
+export async function handleProductPathChange(productId, oldDetails, newDetails) {
+  // Check if path actually changed
+  if (
+    oldDetails.categoryId === newDetails.categoryId &&
+    oldDetails.subcategoryId === newDetails.subcategoryId &&
+    oldDetails.sku === newDetails.sku
+  ) {
+    console.log('[FTP] No path change detected, skipping move');
+    return { moved: 0, failed: 0 };
+  }
+
+  console.log(`[FTP] Moving files for product ${productId} due to metadata change`);
+
+  const client = await getFTPClient();
+  let moved = 0;
+  let failed = 0;
+
+  try {
+    for (const mediaType of ['images', 'video']) {
+      const oldPath = buildHierarchicalPath(
+        oldDetails.categoryId,
+        oldDetails.subcategoryId,
+        oldDetails.sku,
+        mediaType
+      );
+      const newPath = buildHierarchicalPath(
+        newDetails.categoryId,
+        newDetails.subcategoryId,
+        newDetails.sku,
+        mediaType
+      );
+
+      const oldRemotePath = `${FTP_UPLOAD_DIR}/${oldPath}`;
+      const newRemotePath = `${FTP_UPLOAD_DIR}/${newPath}`;
+
+      try {
+        // List files in old location
+        const files = await client.list(oldRemotePath);
+
+        if (files.length === 0) continue;
+
+        // Ensure new directory exists
+        await ensureDirectoryExists(client, newRemotePath);
+
+        // Move each file
+        for (const file of files) {
+          if (file.isFile) {
+            try {
+              await client.rename(
+                `${oldRemotePath}/${file.name}`,
+                `${newRemotePath}/${file.name}`
+              );
+              moved++;
+              console.log(`[FTP] Moved: ${file.name}`);
+            } catch (err) {
+              console.error(`[FTP] Failed to move ${file.name}:`, err.message);
+              failed++;
+            }
+          }
+        }
+
+        // Try to remove old empty directory (non-critical)
+        try {
+          await client.removeDir(oldRemotePath);
+        } catch (err) {
+          console.log(`[FTP] Could not remove old directory: ${oldRemotePath}`);
+        }
+      } catch (err) {
+        console.log(`[FTP] No files in ${oldRemotePath}, skipping`);
+      }
+    }
+
+    return { moved, failed };
+  } finally {
+    client.close();
+  }
+}
+
+export default {
+  uploadProductMedia,
+  deleteProductMedia,
+  listProductMedia,
+  migrateProductMedia,
+  handleProductPathChange,
+};

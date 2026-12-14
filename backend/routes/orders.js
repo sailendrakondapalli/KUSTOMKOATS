@@ -3,6 +3,7 @@ import { body, param, query } from 'express-validator';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { handleValidationErrors } from '../middleware/validation.js';
+import { sendOrderStatusUpdateEmail } from '../src/services/emailServiceEnhanced.js';
 
 const router = express.Router();
 
@@ -231,29 +232,90 @@ router.patch('/:id/status',
   requireAdmin,
   param('id').isUUID(),
   body('status').isIn(['pending', 'processing', 'shipped', 'delivered', 'cancelled']),
+  body('tracking_number').optional().isString(),
+  body('courier_name').optional().isString(),
+  body('tracking_url').optional().isString(),
+  body('cancellation_reason').optional().isString(),
   handleValidationErrors,
   async (req, res) => {
     try {
       const { id } = req.params;
-      const { status } = req.body;
+      const { 
+        status, 
+        tracking_number, 
+        courier_name, 
+        tracking_url,
+        cancellation_reason 
+      } = req.body;
 
+      // Get order with user details before update
+      const { data: orderBefore, error: fetchError } = await supabase
+        .from('orders')
+        .select(`
+          *,
+          profiles!orders_user_id_fkey (
+            email,
+            full_name
+          )
+        `)
+        .eq('id', id)
+        .single();
+
+      if (fetchError) {
+        if (fetchError.code === 'PGRST116') {
+          return res.status(404).json({ 
+            error: 'Order not found' 
+          });
+        }
+        throw fetchError;
+      }
+
+      // Prepare update data
+      const updateData = { 
+        order_status: status,
+        updated_at: new Date().toISOString()
+      };
+
+      if (tracking_number) updateData.tracking_number = tracking_number;
+      if (courier_name) updateData.courier_name = courier_name;
+      if (tracking_url) updateData.tracking_url = tracking_url;
+      if (cancellation_reason) updateData.cancellation_reason = cancellation_reason;
+
+      // Update order
       const { data, error } = await supabase
         .from('orders')
-        .update({ 
-          status,
-          updated_at: new Date().toISOString()
-        })
+        .update(updateData)
         .eq('id', id)
         .select()
         .single();
 
       if (error) {
-        if (error.code === 'PGRST116') {
-          return res.status(404).json({ 
-            error: 'Order not found' 
-          });
-        }
         throw error;
+      }
+
+      // Send status update email to customer
+      if (orderBefore.profiles?.email) {
+        try {
+          await sendOrderStatusUpdateEmail({
+            name: orderBefore.profiles.full_name || 'Customer',
+            email: orderBefore.profiles.email,
+            orderId: data.id,
+            displayOrderId: data.display_order_id || data.id,
+            status: status,
+            total: data.total_amount || data.total,
+            trackingNumber: tracking_number || data.tracking_number || null,
+            courierName: courier_name || data.courier_name || null,
+            trackingUrl: tracking_url || data.tracking_url || null,
+            estimatedDelivery: data.estimated_delivery || null,
+            cancellationReason: cancellation_reason || data.cancellation_reason || null,
+            relatedOrderId: data.id,
+            relatedUserId: data.user_id,
+          });
+          console.log(`✅ Status update email sent for order ${data.id}`);
+        } catch (emailError) {
+          console.error('Error sending status update email:', emailError);
+          // Don't fail the request if email fails
+        }
       }
 
       res.json({ 

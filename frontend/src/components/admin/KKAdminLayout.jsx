@@ -8,8 +8,8 @@ import {
 
 const NAV_ITEMS = [
   { path: '/admin',            label: 'Dashboard',   icon: BarChart2,    exact: true },
-  { path: '/admin/products',   label: 'Products',    icon: Package },
-  { path: '/admin/bundles',    label: 'Bundles',     icon: Box },
+  { path: '/admin/products',   label: 'Products',    icon: Box },
+  { path: '/admin/bundles',    label: 'Bundles',     icon: Package },
   { path: '/admin/categories', label: 'Categories',  icon: Tag },
   { path: '/admin/category-banners', label: 'Cat. Banners', icon: Tag },
   { path: '/admin/subcategories', label: 'Subcategories', icon: Tag },

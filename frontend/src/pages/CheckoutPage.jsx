@@ -373,7 +373,40 @@ export default function CheckoutPage() {
         
         // Payment modal options
         modal: {
-          ondismiss: function() {
+          ondismiss: async function() {
+            // Log payment cancellation to database
+            try {
+              await supabase.from('payment_failures').insert({
+                order_id: dbOrder.id,
+                razorpay_order_id: razorpayOrder.id,
+                razorpay_payment_id: null,
+                user_id: user?.id || null,
+                customer_email: user?.email || guestEmail,
+                customer_phone: user ? user.user_metadata?.phone : guestPhone,
+                customer_name: user ? user.user_metadata?.full_name : guestName,
+                error_code: 'USER_CANCELLED',
+                error_description: 'Payment cancelled by user',
+                error_source: 'client',
+                error_step: 'checkout',
+                error_reason: 'user_cancelled',
+                payment_method: 'unknown',
+                amount: grandTotal,
+                currency: 'INR',
+                metadata: { 
+                  cancelled_at: new Date().toISOString(),
+                  order_items: items.map(i => ({ 
+                    product_id: i.product_id, 
+                    name: i.products?.name,
+                    quantity: i.quantity 
+                  }))
+                },
+                failed_at: new Date().toISOString()
+              })
+              console.log('Payment cancellation logged to database')
+            } catch (logError) {
+              console.error('Failed to log payment cancellation:', logError)
+            }
+            
             toast.error('Payment cancelled. You can retry anytime.')
             setPaying(false)
           }

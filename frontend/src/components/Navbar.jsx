@@ -29,13 +29,30 @@ export default function Navbar() {
   // Check admin status from database
   useEffect(() => {
     if (!user) { setIsAdmin(false); return }
+    
+    // Check users table first, then fall back to profiles
     supabase
-      .from('profiles')
+      .from('users')
       .select('role')
       .eq('id', user.id)
       .single()
-      .then(({ data }) => {
-        setIsAdmin(data?.role === 'admin')
+      .then(({ data, error }) => {
+        if (data?.role === 'admin') {
+          setIsAdmin(true)
+        } else if (error) {
+          // Fallback: try profiles table
+          supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .single()
+            .then(({ data: profileData }) => {
+              setIsAdmin(profileData?.role === 'admin')
+            })
+            .catch(() => setIsAdmin(false))
+        } else {
+          setIsAdmin(false)
+        }
       })
       .catch(() => setIsAdmin(false))
   }, [user])
@@ -134,9 +151,9 @@ export default function Navbar() {
     { 
       label: "SHOP", 
       submenu: [
-        { to: "/shop/xtreme-kolorz", label: "Xtreme Kolorz" },
-        { to: "/shop/xtreme-wrap", label: "Xtreme Wrap" },
-        { to: "/shop/accessories", label: "Accessories" },
+        { to: "/category/xtreme-kolorz", label: "Xtreme Kolorz" },
+        { to: "/category/xtreme-wrap", label: "Xtreme Wrap" },
+        { to: "/category/accessories", label: "Accessories" },
       ]
     },
     { to: "/kustom-kultor", label: "KULTURE" },

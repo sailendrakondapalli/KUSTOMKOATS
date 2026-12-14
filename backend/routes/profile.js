@@ -106,20 +106,68 @@ router.get('/addresses',
 // Add address
 router.post('/addresses',
   authenticateToken,
-  body('address').isString().notEmpty().trim(),
+  body('label').optional().isString().trim(),
+  body('full_name').optional().isString().trim(),
+  body('phone').optional().isString().trim(),
+  body('address1').optional().isString().trim(),
+  body('address2').optional().isString().trim(),
+  body('city').optional().isString().trim(),
+  body('state').optional().isString().trim(),
+  body('pincode').optional().isString().trim(),
+  body('address').optional().isString().trim(),
+  body('is_default').optional().isBoolean(),
   body('is_active').optional().isBoolean(),
   handleValidationErrors,
   async (req, res) => {
     try {
       const userId = req.user.id;
-      const { address, is_active = true } = req.body;
+      const { 
+        label, full_name, phone, address1, address2, city, state, pincode,
+        address: addressString,
+        is_active = true,
+        is_default = false
+      } = req.body;
+
+      // If structured address fields are provided, format them into a single string
+      let finalAddress = addressString;
+      if (!finalAddress && (full_name || address1 || city)) {
+        const parts = [];
+        if (label) parts.push(`[${label}]`);
+        if (full_name) parts.push(full_name);
+        if (phone) parts.push(`Ph: ${phone}`);
+        if (address1) parts.push(address1);
+        if (address2) parts.push(address2);
+        if (city && state && pincode) {
+          parts.push(`${city}, ${state} - ${pincode}`);
+        } else {
+          if (city) parts.push(city);
+          if (state) parts.push(state);
+          if (pincode) parts.push(pincode);
+        }
+        finalAddress = parts.join(', ');
+      }
+
+      if (!finalAddress || !finalAddress.trim()) {
+        return res.status(400).json({ 
+          error: 'Validation failed',
+          message: 'Address is required' 
+        });
+      }
+
+      // If this is set as default, unset other defaults
+      if (is_default) {
+        await supabase
+          .from('addresses')
+          .update({ is_active: false })
+          .eq('user_id', userId);
+      }
 
       const { data, error } = await supabase
         .from('addresses')
         .insert({ 
           user_id: userId,
-          address,
-          is_active
+          address: finalAddress,
+          is_active: is_default ? true : is_active
         })
         .select()
         .single();
@@ -144,14 +192,74 @@ router.post('/addresses',
 // Update address
 router.put('/addresses/:id',
   authenticateToken,
-  body('address').optional().isString().notEmpty().trim(),
+  body('label').optional().isString().trim(),
+  body('full_name').optional().isString().trim(),
+  body('phone').optional().isString().trim(),
+  body('address1').optional().isString().trim(),
+  body('address2').optional().isString().trim(),
+  body('city').optional().isString().trim(),
+  body('state').optional().isString().trim(),
+  body('pincode').optional().isString().trim(),
+  body('address').optional().isString().trim(),
+  body('is_default').optional().isBoolean(),
   body('is_active').optional().isBoolean(),
   handleValidationErrors,
   async (req, res) => {
     try {
       const userId = req.user.id;
       const { id } = req.params;
-      const updates = req.body;
+      const { 
+        label, full_name, phone, address1, address2, city, state, pincode,
+        address: addressString,
+        is_active,
+        is_default
+      } = req.body;
+
+      // Build update object
+      const updates = {};
+
+      // If structured address fields are provided, format them into a single string
+      if (full_name || address1 || city || addressString) {
+        let finalAddress = addressString;
+        if (!finalAddress && (full_name || address1 || city)) {
+          const parts = [];
+          if (label) parts.push(`[${label}]`);
+          if (full_name) parts.push(full_name);
+          if (phone) parts.push(`Ph: ${phone}`);
+          if (address1) parts.push(address1);
+          if (address2) parts.push(address2);
+          if (city && state && pincode) {
+            parts.push(`${city}, ${state} - ${pincode}`);
+          } else {
+            if (city) parts.push(city);
+            if (state) parts.push(state);
+            if (pincode) parts.push(pincode);
+          }
+          finalAddress = parts.join(', ');
+        }
+        if (finalAddress && finalAddress.trim()) {
+          updates.address = finalAddress;
+        }
+      }
+
+      if (is_active !== undefined) updates.is_active = is_active;
+
+      // If this is set as default, unset other defaults
+      if (is_default) {
+        await supabase
+          .from('addresses')
+          .update({ is_active: false })
+          .eq('user_id', userId)
+          .neq('id', id);
+        updates.is_active = true;
+      }
+
+      if (Object.keys(updates).length === 0) {
+        return res.status(400).json({ 
+          error: 'No valid fields to update',
+          message: 'Please provide fields to update' 
+        });
+      }
 
       const { data, error } = await supabase
         .from('addresses')

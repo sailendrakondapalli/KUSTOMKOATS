@@ -198,7 +198,7 @@ function HeroSection() {
           transition={{ duration: 0.8, delay: 1.2 }}
         >
           <Link
-            to="/shop/xtreme-kolorz"
+            to="/category/xtreme-kolorz"
             className="hero-cta-btn"
             style={{
               display: "inline-flex",
@@ -262,7 +262,7 @@ function FeaturedCategoriesSection() {
         setDbCategories(cats)
 
         // For each category, fetch showcase or fallback product
-        const showcaseRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001'}/api/category-showcase`)
+        const showcaseRes = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/category-showcase`)
         const showcaseData = await showcaseRes.json().catch(() => ({ success: false }))
 
         const showcaseMap = {}
@@ -400,12 +400,12 @@ function FeaturedCategoriesSection() {
 /* --- Xtreme Kolorz Section --- */
 function XtremeKolorzSection() {
   const categories = [
-    { name: 'Solid+', image: '/categories/solid-pearls.jpg', to: '/shop/xtreme-kolorz?category=solid' },
-    { name: 'Interference+', image: '/categories/interference-pearls.jpg', to: '/shop/xtreme-kolorz?category=interference' },
-    { name: 'Carbon+', image: '/categories/carbon-pearls.jpg', to: '/shop/xtreme-kolorz?category=carbon' },
-    { name: 'OEM+', image: '/categories/oem-pearls.jpg', to: '/shop/xtreme-kolorz?category=oem' },
-    { name: 'Special Effect+', image: '/categories/special-effect-pearls.jpg', to: '/shop/xtreme-kolorz?category=special-effect' },
-    { name: 'Chroma Effect+', image: '/categories/chroma-pearls.jpg', to: '/shop/xtreme-kolorz?category=chroma' },
+    { name: 'Solid+', image: '/categories/solid-pearls.jpg', to: '/category/xtreme-kolorz/solid' },
+    { name: 'Interference+', image: '/categories/interference-pearls.jpg', to: '/category/xtreme-kolorz/interference' },
+    { name: 'Carbon+', image: '/categories/carbon-pearls.jpg', to: '/category/xtreme-kolorz/carbon' },
+    { name: 'OEM+', image: '/categories/oem-pearls.jpg', to: '/category/xtreme-kolorz/oem' },
+    { name: 'Special Effect+', image: '/categories/special-effect-pearls.jpg', to: '/category/xtreme-kolorz/special-effect' },
+    { name: 'Chroma Effect+', image: '/categories/chroma-pearls.jpg', to: '/category/xtreme-kolorz/chroma' },
   ]
 
   return (
@@ -470,7 +470,7 @@ function XtremeWrapSection() {
             Professional grade vinyl wraps with pearl finishes
           </p>
           <Link
-            to="/shop/xtreme-wrap"
+            to="/category/xtreme-wrap"
             className="inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
             style={{ 
               background: "#CA2A31", 
@@ -732,124 +732,129 @@ function RealCandySection() {
   }, [])
 
   return (
-    <section className={`w-full py-12 ${PX}`} style={{ background: "#F8F8F8", position: "relative", zIndex: 5 }}>
-      <div className="max-w-7xl mx-auto">
-        {subcategory?.image_url && (
-          <div className="w-full max-h-64 overflow-hidden rounded-xl mb-8">
-            <img src={subcategory.image_url} alt={subcategory.name}
-              className="w-full h-64 object-cover"
-              onError={e => e.target.style.display = 'none'} />
-          </div>
-        )}
-        <div className="text-center mb-12">
-          <h2 className="text-3xl md:text-5xl font-bold tracking-wider uppercase"
-            style={{ fontFamily: "'Bebas Neue', sans-serif", color: "#000000", letterSpacing: "3px" }}>
-            REAL CANDY
-          </h2>
-        </div>
-
-        <div className="flex justify-end mb-4">
-          <Link to="/category/xtreme-kolorz/real-candy"
-            className="flex items-center gap-2 text-sm font-medium transition-colors hover:gap-3 duration-300"
-            style={{ color: "#333333", fontFamily: "'Inter', sans-serif" }}>
-            View All <ArrowRight size={16} style={{ color: "#CA2A31" }} />
-          </Link>
-        </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-6 md:gap-8 lg:gap-12 w-full max-w-3xl mx-auto">
-          {loading ? (
-            Array(6).fill(0).map((_, i) => (
-              <div key={i} className="animate-pulse">
-                <div className="aspect-square bg-gray-200 rounded-lg mb-4"></div>
-                <div className="h-6 bg-gray-200 rounded mb-2 w-3/4"></div>
-                <div className="h-4 bg-gray-200 rounded mb-3 w-1/2"></div>
-                <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+    <section className={`w-full py-12 ${PX}`} style={{ background: "#FFFFFF", position: "relative", zIndex: 5 }}>
+      <ScrollReveal>
+        <div className="max-w-7xl mx-auto">
+          {/* Section Header */}
+          <div className="text-center mb-16">
+            {subcategory?.image_url && (
+              <div className="w-full max-h-64 overflow-hidden rounded-xl mb-8">
+                <img src={subcategory.image_url} alt={subcategory.name}
+                  className="w-full h-64 object-cover"
+                  onError={e => e.target.style.display = 'none'} />
               </div>
-            ))
+            )}
+            <h2 className="text-3xl md:text-5xl font-bold mb-2 tracking-wider uppercase"
+              style={{ fontFamily: "'Bebas Neue', sans-serif", color: "#000000", letterSpacing: "3px" }}>
+              REAL CANDY
+            </h2>
+            {subcategory?.description && (
+              <p className="text-sm md:text-base mt-3" style={{ color: "#666666", fontFamily: "'Inter', sans-serif", maxWidth: 600, margin: '12px auto 0' }}>
+                {subcategory.description}
+              </p>
+            )}
+          </div>
+
+          {/* Products List - Image + Text Layout */}
+          {loading ? (
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-6 md:gap-8 lg:gap-12">
+              {Array(6).fill(0).map((_, i) => (
+                <div key={i} className="animate-pulse">
+                  <div className="aspect-square bg-gray-200 rounded-lg mb-4"></div>
+                  <div className="h-6 bg-gray-200 rounded mb-2 w-3/4"></div>
+                  <div className="h-4 bg-gray-200 rounded mb-3 w-1/2"></div>
+                  <div className="h-4 bg-gray-200 rounded w-1/3"></div>
+                </div>
+              ))}
+            </div>
           ) : products.length > 0 ? (
-            products.map(product => (
-              <ScrollReveal key={product.id}>
-                <Link to={`/products/${product.id}`} className="group block">
-                  {/* Product Image */}
-                  <div className="relative aspect-square overflow-hidden rounded-lg mb-4">
-                    <img 
-                      src={product.images?.[0] || '/categories/image.png'}
-                      alt={product.name}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-                      onError={(e) => {
-                        e.target.src = '/categories/image.png'
-                      }}
-                    />
-                  </div>
-                  
-                  {/* Product Name */}
-                  <h3 
-                    className="text-base md:text-lg lg:text-xl font-bold mb-2 transition-colors group-hover:text-[#CA2A31]"
-                    style={{ 
-                      fontFamily: "'Inter', sans-serif", 
-                      color: "#000000",
-                      lineHeight: "1.4"
-                    }}
-                  >
-                    {product.name}
-                  </h3>
-                  
-                  {/* Category */}
-                  <p 
-                    className="text-xs md:text-sm mb-3"
-                    style={{ 
-                      fontFamily: "'Inter', sans-serif", 
-                      color: "#666666"
-                    }}
-                  >
-                    {product.category}
-                  </p>
-                  
-                  {/* Price */}
-                  {product.price && (
-                    <p 
-                      className="text-base md:text-lg font-bold mb-3"
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-6 md:gap-8 lg:gap-12">
+              {products.map((product) => (
+                <ScrollReveal key={product.id}>
+                  <Link to={`/products/${product.id}`} className="group block">
+                    {/* Product Image */}
+                    <div className="relative aspect-square overflow-hidden rounded-lg mb-4">
+                      <img 
+                        src={product.images?.[0] || '/categories/image.png'}
+                        alt={product.name}
+                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        onError={(e) => {
+                          e.target.src = '/categories/image.png'
+                        }}
+                      />
+                    </div>
+                    
+                    {/* Product Name */}
+                    <h3 
+                      className="text-base md:text-lg lg:text-xl font-bold mb-2 transition-colors group-hover:text-[#CA2A31]"
                       style={{ 
                         fontFamily: "'Inter', sans-serif", 
-                        color: "#000000"
+                        color: "#000000",
+                        lineHeight: "1.4"
                       }}
                     >
-                      ₹{product.price.toLocaleString('en-IN')}
+                      {product.name}
+                    </h3>
+                    
+                    {/* Category */}
+                    <p 
+                      className="text-xs md:text-sm mb-3"
+                      style={{ 
+                        fontFamily: "'Inter', sans-serif", 
+                        color: "#666666"
+                      }}
+                    >
+                      {product.category}
                     </p>
-                  )}
-                  
-                  {/* Read More Link */}
-                  <div
-                    className="inline-flex items-center gap-2 text-xs md:text-sm font-medium transition-all group-hover:gap-3"
-                    style={{ 
-                      fontFamily: "'Inter', sans-serif", 
-                      color: "#CA2A31"
-                    }}
-                  >
-                    Know More
-                    <ArrowRight size={14} />
-                  </div>
-                </Link>
-              </ScrollReveal>
-            ))
+                    
+                    {/* Price */}
+                    {product.price && (
+                      <p 
+                        className="text-base md:text-lg font-bold mb-3"
+                        style={{ 
+                          fontFamily: "'Inter', sans-serif", 
+                          color: "#000000"
+                        }}
+                      >
+                        ₹{product.price.toLocaleString('en-IN')}
+                      </p>
+                    )}
+                    
+                    {/* Read More Link */}
+                    <div
+                      className="inline-flex items-center gap-2 text-xs md:text-sm font-medium transition-all group-hover:gap-3"
+                      style={{ 
+                        fontFamily: "'Inter', sans-serif", 
+                        color: "#CA2A31"
+                      }}
+                    >
+                      Know More
+                      <ArrowRight size={14} />
+                    </div>
+                  </Link>
+                </ScrollReveal>
+              ))}
+            </div>
           ) : (
-            <div className="col-span-full text-center py-12">
-              <p style={{ color: "#666666", fontFamily: "'Inter', sans-serif" }}>No candy products available</p>
+            <div className="text-center py-12">
+              <p style={{ color: "#666666", fontFamily: "'Inter', sans-serif" }}>
+                No products available
+              </p>
             </div>
           )}
-          </div>
 
-        {/* View All Button */}
-        <div className="text-center mt-16">
-          <Link
-            to="/category/xtreme-kolorz/real-candy"
-            className="inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
-            style={{ background: "#000000", color: "#FFFFFF", fontFamily: "'Inter', sans-serif" }}
-          >
-            View All Products <Star size={20} />
-          </Link>
+          {/* View All Button */}
+          <div className="text-center mt-16">
+            <Link
+              to="/category/xtreme-kolorz/real-candy"
+              className="inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
+              style={{ background: "#000000", color: "#FFFFFF", fontFamily: "'Inter', sans-serif" }}
+            >
+              View All Products <Star size={20} />
+            </Link>
+          </div>
         </div>
-      </div>
+      </ScrollReveal>
     </section>
   )
 }
@@ -987,7 +992,7 @@ function FirstOrderSection() {
             Join our community and receive exclusive discounts on premium automotive pearls
           </p>
           <Link
-            to="/shop/xtreme-kolorz"
+            to="/category/xtreme-kolorz"
             className="inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
             style={{ 
               background: "#FFFFFF", 

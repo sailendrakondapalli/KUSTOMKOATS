@@ -196,7 +196,12 @@ export const wholesaleAPI = {
 
 // Promo API
 export const promoAPI = {
-  validate: (code) => apiCall(`/promo/validate?code=${encodeURIComponent(code)}`),
+  validate: (code, cart_total = 0) => apiCall('/promo/validate', {
+    method: 'POST',
+    body: JSON.stringify({ code, cart_total }),
+  }),
+  
+  getAll: () => apiCall('/promo'),
   
   apply: (code, orderTotal) => apiCall('/promo/apply', {
     method: 'POST',

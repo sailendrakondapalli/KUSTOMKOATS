@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Search, Filter, Eye, Edit, Package, CheckCircle, XCircle, Clock, Truck, FileText, X, Download } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Helmet } from 'react-helmet-async'
@@ -26,10 +27,11 @@ const PAYMENT_STATUSES = [
 ]
 
 export default function AdminOrdersPage() {
+  const [searchParams] = useSearchParams()
   const [orders, setOrders] = useState([])
   const [filteredOrders, setFilteredOrders] = useState([])
   const [loading, setLoading] = useState(true)
-  const [searchQuery, setSearchQuery] = useState('')
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('search') || '')
   const [filterStatus, setFilterStatus] = useState('all')
   const [filterPayment, setFilterPayment] = useState('all')
   const [selectedOrder, setSelectedOrder] = useState(null)

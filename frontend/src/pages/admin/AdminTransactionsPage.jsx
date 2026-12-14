@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Search, Filter, Download, Eye, ShoppingCart, Store, Globe, RefreshCw, Calendar } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import KKAdminLayout from '../../components/admin/KKAdminLayout'
@@ -6,6 +7,7 @@ import toast from 'react-hot-toast'
 import { formatINR } from '../../utils/format'
 
 export default function AdminTransactionsPage() {
+  const navigate = useNavigate()
   const [transactions, setTransactions] = useState([])
   const [filteredTransactions, setFilteredTransactions] = useState([])
   const [loading, setLoading] = useState(true)
@@ -504,10 +506,12 @@ export default function AdminTransactionsPage() {
                       </td>
                       <td className="px-4 py-3 text-center">
                         <button
-                          onClick={() => window.location.href = `/admin/orders/${transaction.id}`}
-                          className="text-[#CA2A31] hover:text-[#a82228]"
+                          onClick={() => navigate(`/admin/orders?search=${encodeURIComponent(transaction.orderId)}`)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 text-white bg-[#CA2A31] hover:bg-[#a82228] rounded-lg transition-colors"
+                          title="View order details"
                         >
-                          <Eye size={18} />
+                          <Eye size={16} />
+                          <span className="text-xs font-medium">View</span>
                         </button>
                       </td>
                     </tr>

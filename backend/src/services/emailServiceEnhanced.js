@@ -1123,3 +1123,324 @@ export async function sendWholesaleRejectionEmail({
     metadata: { applicationId, businessName, contactPerson },
   });
 }
+
+// ============================================
+// PAYMENT FAILURE EMAILS
+// ============================================
+
+/**
+ * Send payment failure notification to customer
+ */
+export async function sendPaymentFailureEmail({
+  name,
+  email,
+  orderId,
+  displayOrderId,
+  amount,
+  errorCode,
+  errorReason,
+  paymentMethod,
+  relatedOrderId,
+  relatedUserId,
+}) {
+  const safeName = escapeHtml(name);
+  const safeDisplayOrderId = escapeHtml(displayOrderId || orderId);
+  const safeErrorReason = errorReason ? escapeHtml(errorReason) : 'Payment could not be processed';
+  const safePaymentMethod = paymentMethod ? escapeHtml(paymentMethod) : 'Online Payment';
+
+  const content = `
+    <div style="text-align: center; margin-bottom: 32px;">
+      <div style="display: inline-block; background: #f8d7da; padding: 12px 24px; border-radius: 50px; margin-bottom: 16px;">
+        <span style="color: #721c24; font-size: 16px; font-weight: 600;">❌ Payment Failed</span>
+      </div>
+      <h2 style="margin: 0 0 8px 0; color: #000; font-size: 24px;">Hi ${safeName},</h2>
+      <p style="margin: 0; color: #666; font-size: 15px;">Unfortunately, your payment could not be completed</p>
+    </div>
+
+    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 24px; text-align: center;">
+      <p style="margin: 0 0 8px 0; color: #666; font-size: 13px;">Order ID</p>
+      <p style="margin: 0; color: #000; font-size: 20px; font-weight: 700;">#${safeDisplayOrderId}</p>
+    </div>
+
+    <div style="background: #f8d7da; padding: 20px; border-radius: 8px; border-left: 4px solid #dc3545; margin-bottom: 24px;">
+      <h3 style="margin: 0 0 12px 0; color: #721c24; font-size: 16px;">Payment Issue:</h3>
+      <p style="margin: 0 0 8px 0; color: #721c24; font-size: 14px; line-height: 1.6;">
+        <strong>Reason:</strong> ${safeErrorReason}
+      </p>
+      <p style="margin: 0 0 8px 0; color: #721c24; font-size: 14px;">
+        <strong>Payment Method:</strong> ${safePaymentMethod}
+      </p>
+      <p style="margin: 0; color: #721c24; font-size: 14px;">
+        <strong>Amount:</strong> ₹${Number(amount).toLocaleString('en-IN')}
+      </p>
+    </div>
+
+    <div style="background: #fff3cd; padding: 20px; border-radius: 8px; border-left: 4px solid #ffc107; margin-bottom: 24px;">
+      <h3 style="margin: 0 0 8px 0; color: #856404; font-size: 15px; font-weight: 600;">💡 What can you do?</h3>
+      <p style="margin: 0; color: #856404; font-size: 13px; line-height: 1.8;">
+        1. <strong>Check your payment details</strong> — Ensure card details, balance, and limits are correct<br>
+        2. <strong>Try a different payment method</strong> — Use another card or payment option<br>
+        3. <strong>Contact your bank</strong> — They may have blocked the transaction<br>
+        4. <strong>Retry your order</strong> — Your cart items are still saved
+      </p>
+    </div>
+
+    <div style="background: #d1ecf1; padding: 20px; border-radius: 8px; border-left: 4px solid #17a2b8; margin-bottom: 24px;">
+      <p style="margin: 0; color: #0c5460; font-size: 14px; line-height: 1.6;">
+        <strong>Need Help?</strong><br>
+        If you continue to face issues, please contact our support team. We're here to help!
+      </p>
+    </div>
+
+    <div style="text-align: center; margin-top: 32px;">
+      <a href="https://www.kustomkoats.in/cart" style="display: inline-block; padding: 14px 36px; background: #CA2A31; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 15px; margin-right: 12px;">
+        Retry Payment
+      </a>
+      <a href="mailto:${process.env.SMTP_USER || 'orders@kustomkoats.in'}" style="display: inline-block; padding: 14px 36px; background: #6c757d; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 15px;">
+        Contact Support
+      </a>
+    </div>
+  `;
+
+  const html = emailTemplate(content, 'Need assistance? Contact us at ' + (process.env.SMTP_USER || 'orders@kustomkoats.in'));
+
+  const idempotencyKey = generateOrderEmailIdempotencyKey('payment_failure_user', orderId);
+
+  return sendEmailQueued({
+    to: email,
+    recipientName: name,
+    emailType: 'payment_failure_user',
+    subject: `Payment Failed for Order #${safeDisplayOrderId} — KUSTOM KOATS`,
+    html,
+    relatedOrderId,
+    relatedUserId,
+    priority: 2, // High priority
+    idempotencyKey,
+    metadata: { orderId, displayOrderId, amount, errorCode, errorReason, paymentMethod },
+  });
+}
+
+/**
+ * Send payment failure notification to admin
+ */
+export async function sendPaymentFailureAdminEmail({
+  orderId,
+  displayOrderId,
+  customerName,
+  customerEmail,
+  customerPhone,
+  amount,
+  errorCode,
+  errorReason,
+  paymentMethod,
+  items,
+  paymentFailureId,
+  relatedOrderId,
+}) {
+  const safeCustomerName = escapeHtml(customerName);
+  const safeCustomerEmail = escapeHtml(customerEmail);
+  const safeDisplayOrderId = escapeHtml(displayOrderId || orderId);
+  const safeErrorReason = errorReason ? escapeHtml(errorReason) : 'Unknown error';
+  const safeErrorCode = errorCode ? escapeHtml(errorCode) : 'N/A';
+  const safePaymentMethod = paymentMethod ? escapeHtml(paymentMethod) : 'Online Payment';
+  const safePhone = customerPhone ? escapeHtml(customerPhone) : 'Not provided';
+
+  const itemCount = items ? items.length : 0;
+  const itemSummary = items ? items.map(item => `• ${escapeHtml(item.name || item.product_name)} (Qty: ${item.quantity})`).join('<br>') : 'No items';
+
+  const content = `
+    <div style="background: #f8d7da; padding: 20px; border-radius: 6px; border-left: 4px solid #dc3545; margin-bottom: 24px;">
+      <h2 style="margin: 0 0 8px 0; color: #721c24; font-size: 20px;">❌ Payment Failure Alert</h2>
+      <p style="margin: 0; color: #721c24; font-size: 14px;">Order #${safeDisplayOrderId} — Action Required</p>
+    </div>
+
+    <div style="background: #fff3cd; padding: 20px; border-radius: 8px; margin-bottom: 24px;">
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td style="padding: 8px 0; color: #856404; font-size: 14px; width: 140px; font-weight: 600;">Failed Amount:</td>
+          <td style="padding: 8px 0; color: #dc3545; font-size: 18px; font-weight: 700;">₹${Number(amount).toLocaleString('en-IN')}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #856404; font-size: 13px;">Error Code:</td>
+          <td style="padding: 8px 0; color: #000; font-size: 13px;">${safeErrorCode}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #856404; font-size: 13px;">Error Reason:</td>
+          <td style="padding: 8px 0; color: #000; font-size: 13px;">${safeErrorReason}</td>
+        </tr>
+      </table>
+    </div>
+
+    <table style="width: 100%; border-collapse: collapse; margin-bottom: 24px;">
+      <tr>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #666; font-size: 14px; width: 140px;">Customer:</td>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #000; font-size: 14px; font-weight: 600;">${safeCustomerName}</td>
+      </tr>
+      <tr>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #666; font-size: 14px;">Email:</td>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; font-size: 14px;">
+          <a href="mailto:${safeCustomerEmail}" style="color: #CA2A31; text-decoration: none;">${safeCustomerEmail}</a>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #666; font-size: 14px;">Phone:</td>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #000; font-size: 14px;">
+          <a href="tel:${safePhone}" style="color: #CA2A31; text-decoration: none;">${safePhone}</a>
+        </td>
+      </tr>
+      <tr>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #666; font-size: 14px;">Payment Method:</td>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #000; font-size: 14px;">${safePaymentMethod}</td>
+      </tr>
+      <tr>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #666; font-size: 14px;">Order Items:</td>
+        <td style="padding: 12px 0; border-bottom: 1px solid #eee; color: #000; font-size: 13px; line-height: 1.6;">${itemSummary}</td>
+      </tr>
+    </table>
+
+    <div style="background: #d1ecf1; padding: 20px; border-radius: 8px; border-left: 4px solid #17a2b8; margin-bottom: 24px;">
+      <p style="margin: 0; color: #0c5460; font-size: 14px; line-height: 1.6;">
+        <strong>Recommended Actions:</strong><br>
+        • Verify if customer needs assistance<br>
+        • Check if this is a recurring issue<br>
+        • Consider reaching out to offer alternative payment methods<br>
+        • Monitor for successful retry attempts
+      </p>
+    </div>
+
+    <div style="text-align: center; margin-top: 32px; padding: 20px; background: #f0f9ff; border-radius: 6px;">
+      <a href="https://www.kustomkoats.in/admin/payment-failures${paymentFailureId ? '/' + paymentFailureId : ''}" style="display: inline-block; padding: 12px 32px; background: #CA2A31; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 0 8px;">
+        View Details
+      </a>
+      <a href="mailto:${safeCustomerEmail}" style="display: inline-block; padding: 12px 32px; background: #28a745; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 14px; margin: 0 8px;">
+        Contact Customer
+      </a>
+    </div>
+  `;
+
+  const html = emailTemplate(content, 'Admin Payment Failure Notification');
+
+  const idempotencyKey = paymentFailureId 
+    ? `payment_failure_admin_${paymentFailureId}` 
+    : generateOrderEmailIdempotencyKey('payment_failure_admin', orderId);
+
+  return sendEmailQueued({
+    to: process.env.ADMIN_EMAIL || process.env.RECEIVER_EMAIL || process.env.SMTP_USER,
+    recipientName: 'Admin',
+    emailType: 'payment_failure_admin',
+    subject: `🚨 Payment Failed — Order #${safeDisplayOrderId} — ₹${Number(amount).toLocaleString('en-IN')}`,
+    html,
+    replyTo: `${customerName} <${customerEmail}>`,
+    relatedOrderId,
+    priority: 2, // High priority
+    idempotencyKey,
+    metadata: { 
+      orderId, 
+      displayOrderId, 
+      customerEmail, 
+      amount, 
+      errorCode, 
+      errorReason, 
+      paymentMethod,
+      paymentFailureId 
+    },
+  });
+}
+
+/**
+ * Send payment success notification to customer
+ */
+export async function sendPaymentSuccessEmail({
+  name,
+  email,
+  orderId,
+  displayOrderId,
+  amount,
+  paymentMethod,
+  paymentId,
+  transactionDate,
+  relatedOrderId,
+  relatedUserId,
+}) {
+  const safeName = escapeHtml(name);
+  const safeDisplayOrderId = escapeHtml(displayOrderId || orderId);
+  const safePaymentMethod = paymentMethod ? escapeHtml(paymentMethod) : 'Online Payment';
+  const safePaymentId = paymentId ? escapeHtml(paymentId) : 'N/A';
+  const safeDate = transactionDate ? new Date(transactionDate).toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  }) : new Date().toLocaleString('en-IN', {
+    dateStyle: 'medium',
+    timeStyle: 'short'
+  });
+
+  const content = `
+    <div style="text-align: center; margin-bottom: 32px;">
+      <div style="display: inline-block; background: #d4edda; padding: 12px 24px; border-radius: 50px; margin-bottom: 16px;">
+        <span style="color: #155724; font-size: 16px; font-weight: 600;">✓ Payment Successful</span>
+      </div>
+      <h2 style="margin: 0 0 8px 0; color: #000; font-size: 26px;">Payment Received, ${safeName}!</h2>
+      <p style="margin: 0; color: #666; font-size: 15px;">Your payment has been successfully processed</p>
+    </div>
+
+    <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 24px; border-radius: 8px; margin-bottom: 24px; text-align: center;">
+      <p style="margin: 0 0 8px 0; color: rgba(255,255,255,0.9); font-size: 13px; text-transform: uppercase; letter-spacing: 1px;">Amount Paid</p>
+      <p style="margin: 0; color: #ffffff; font-size: 32px; font-weight: 700;">₹${Number(amount).toLocaleString('en-IN')}</p>
+    </div>
+
+    <div style="background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 24px;">
+      <h3 style="margin: 0 0 16px 0; color: #000; font-size: 16px;">Payment Details:</h3>
+      <table style="width: 100%; border-collapse: collapse;">
+        <tr>
+          <td style="padding: 8px 0; color: #666; font-size: 14px; width: 140px;">Order ID:</td>
+          <td style="padding: 8px 0; color: #000; font-size: 14px; font-weight: 600;">#${safeDisplayOrderId}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #666; font-size: 14px;">Payment ID:</td>
+          <td style="padding: 8px 0; color: #000; font-size: 13px;">${safePaymentId}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #666; font-size: 14px;">Payment Method:</td>
+          <td style="padding: 8px 0; color: #000; font-size: 14px;">${safePaymentMethod}</td>
+        </tr>
+        <tr>
+          <td style="padding: 8px 0; color: #666; font-size: 14px;">Date & Time:</td>
+          <td style="padding: 8px 0; color: #000; font-size: 14px;">${safeDate}</td>
+        </tr>
+      </table>
+    </div>
+
+    <div style="background: #d4edda; padding: 20px; border-radius: 8px; border-left: 4px solid #28a745; margin-bottom: 24px;">
+      <p style="margin: 0; color: #155724; font-size: 14px; line-height: 1.6;">
+        <strong>✓ Payment Confirmed</strong><br>
+        Your order is now being processed and will be shipped soon. You'll receive a tracking number once it's dispatched.
+      </p>
+    </div>
+
+    <div style="text-align: center; margin-top: 32px;">
+      <a href="https://www.kustomkoats.in/orders/${orderId}" style="display: inline-block; padding: 14px 36px; background: #000; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 15px; margin-right: 12px;">
+        View Order
+      </a>
+      <a href="https://www.kustomkoats.in/products" style="display: inline-block; padding: 14px 36px; background: #CA2A31; color: #ffffff; text-decoration: none; border-radius: 6px; font-weight: 600; font-size: 15px;">
+        Continue Shopping
+      </a>
+    </div>
+  `;
+
+  const html = emailTemplate(content, 'Thank you for shopping with us!');
+
+  const idempotencyKey = generateOrderEmailIdempotencyKey('payment_success', orderId);
+
+  return sendEmailQueued({
+    to: email,
+    recipientName: name,
+    emailType: 'payment_success',
+    subject: `Payment Successful — Order #${safeDisplayOrderId} — KUSTOM KOATS`,
+    html,
+    relatedOrderId,
+    relatedUserId,
+    priority: 2, // High priority
+    idempotencyKey,
+    metadata: { orderId, displayOrderId, amount, paymentMethod, paymentId },
+  });
+}

@@ -35,6 +35,8 @@ const emptyProduct = () => ({
   techSpecs: [],
   techDetailsTitle: '',
   techDetailsDescription: '',
+  usageSteps: [],
+  numSteps: 0,
 })
 
 const emptyBar  = () => ({ title: '', labels: ['', '', ''], selected_value: '' })
@@ -399,6 +401,100 @@ function TechDetailsEditor({ techBars, techSpecs, techDetailsTitle, techDetailsD
 }
 
 // ─────────────────────────────────────────────
+// USAGE STEPS EDITOR (inside product form)
+// ─────────────────────────────────────────────
+function UsageStepsEditor({ usageSteps, numSteps, onChange }) {
+  const S = {
+    secHead: { fontSize: '0.9375rem', fontWeight: 600, color: '#000', fontFamily: "'Inter', sans-serif", marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 },
+    hint: { fontSize: '0.75rem', fontWeight: 400, color: '#999' },
+    label: { fontSize: '0.75rem', fontWeight: 600, color: '#333', fontFamily: "'Inter', sans-serif", marginBottom: 5, display: 'block' },
+    input: { width: '100%', padding: '9px 12px', border: '1px solid #E0E0E0', borderRadius: 7, fontSize: '0.875rem', fontFamily: "'Inter', sans-serif", color: '#000', background: '#FFF', outline: 'none', boxSizing: 'border-box' },
+    card: { background: '#FAFAFA', border: '1px solid #F0F0F0', borderRadius: 10, padding: '14px 16px', marginBottom: 10, position: 'relative' },
+  }
+
+  const handleNumStepsChange = (e) => {
+    const num = parseInt(e.target.value) || 0
+    onChange('numSteps', num)
+    
+    // Create or trim the steps array based on the selected number
+    if (num > 0) {
+      const newSteps = []
+      for (let i = 0; i < num; i++) {
+        newSteps.push(usageSteps[i] || { step: i + 1, description: '' })
+      }
+      onChange('usageSteps', newSteps)
+    } else {
+      onChange('usageSteps', [])
+    }
+  }
+
+  const updateStep = (index, description) => {
+    const updated = usageSteps.map((s, i) => 
+      i === index ? { ...s, description } : s
+    )
+    onChange('usageSteps', updated)
+  }
+
+  return (
+    <div style={{ marginTop: 24 }}>
+      <div style={S.secHead}>
+        📋 How to Use This Product
+        <span style={S.hint}>(Step-by-step usage instructions)</span>
+      </div>
+      <p style={{ fontSize: '0.8125rem', color: '#666', marginBottom: 16, fontFamily: "'Inter', sans-serif" }}>
+        Add clear instructions to help customers use this product effectively. Steps will be displayed on the product detail page.
+      </p>
+
+      {/* Number of Steps Selector */}
+      <div style={{ marginBottom: 16 }}>
+        <label style={S.label}>Number of Steps (2-15)</label>
+        <select 
+          style={{ ...S.input, width: 'auto', minWidth: 180 }}
+          value={numSteps}
+          onChange={handleNumStepsChange}
+        >
+          <option value={0}>No usage instructions</option>
+          {Array.from({ length: 14 }, (_, i) => i + 2).map(n => (
+            <option key={n} value={n}>{n} steps</option>
+          ))}
+        </select>
+      </div>
+
+      {/* Dynamic Step Fields */}
+      {numSteps > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {usageSteps.map((step, index) => (
+            <div key={index} style={S.card}>
+              <label style={{ ...S.label, marginBottom: 8 }}>
+                Step {index + 1}
+              </label>
+              <textarea
+                style={{ ...S.input, resize: 'vertical', minHeight: 70 }}
+                value={step.description || ''}
+                onChange={e => updateStep(index, e.target.value)}
+                placeholder={`Describe step ${index + 1}...`}
+                maxLength={500}
+              />
+              <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4, textAlign: 'right' }}>
+                {step.description?.length || 0}/500 characters
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {numSteps === 0 && (
+        <div style={{ padding: 32, textAlign: 'center', background: '#F9FAFB', borderRadius: 10, border: '1px dashed #E5E7EB' }}>
+          <p style={{ fontSize: '0.875rem', color: '#6B7280', fontFamily: "'Inter', sans-serif" }}>
+            Select the number of steps above to add usage instructions
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────
 // PRODUCT FORM MODAL
 // ─────────────────────────────────────────────
 function ProductFormModal({ initialData, categories, onClose, onSaved }) {
@@ -490,6 +586,36 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
       return toast.error('Only image/video files allowed')
     }
     if (file.size > 20 * 1024 * 1024) return toast.error('File must be < 20MB')
+    
+    // Validate dimensions for 2nd image slot (index 1)
+    if (idx === 1 && file.type.startsWith('image/')) {
+      try {
+        const dimensions = await new Promise((resolve, reject) => {
+          const img = new Image()
+          img.onload = () => resolve({ width: img.width, height: img.height })
+          img.onerror = () => reject(new Error('Failed to load image'))
+          img.src = URL.createObjectURL(file)
+        })
+        
+        // Check if dimensions match required specs (1600x902 or 16:9 aspect ratio)
+        const aspectRatio = dimensions.width / dimensions.height
+        const targetAspectRatio = 16 / 9
+        const tolerance = 0.01 // Allow small tolerance
+        
+        if (Math.abs(aspectRatio - targetAspectRatio) > tolerance) {
+          return toast.error(`2nd image must be 16:9 aspect ratio (e.g., 1600×902). Current: ${dimensions.width}×${dimensions.height}`)
+        }
+        
+        // Optional: Check exact dimensions if you want to enforce it strictly
+        if (dimensions.width < 1600 || dimensions.height < 902) {
+          return toast.error(`2nd image should be at least 1600×902 pixels. Current: ${dimensions.width}×${dimensions.height}`)
+        }
+      } catch (err) {
+        console.error('Dimension validation error:', err)
+        return toast.error('Failed to validate image dimensions')
+      }
+    }
+    
     setUploadingIdx(idx)
     try {
       // Upload to Hostinger via FTP through backend API
@@ -524,6 +650,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
         tags: form.tags || [],
         size: form.size || null,
         hsn_code: form.hsn_code || '32089090',
+        usage_steps: form.usageSteps && form.usageSteps.length > 0 ? form.usageSteps : [],
         ...(includeOptional && {
           original_price:  form.original_price  ? parseFloat(form.original_price)  : null,
           wholesale_price: form.wholesale_price ? parseFloat(form.wholesale_price) : null,
@@ -970,13 +1097,20 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
 
             {/* ── TECHNICAL TAB ── */}
             {activeTab === 'technical' && (
-              <TechDetailsEditor
-                techBars={form.techBars}
-                techSpecs={form.techSpecs}
-                techDetailsTitle={form.techDetailsTitle}
-                techDetailsDescription={form.techDetailsDescription}
-                onChange={(key, val) => setField(key, val)}
-              />
+              <>
+                <TechDetailsEditor
+                  techBars={form.techBars}
+                  techSpecs={form.techSpecs}
+                  techDetailsTitle={form.techDetailsTitle}
+                  techDetailsDescription={form.techDetailsDescription}
+                  onChange={(key, val) => setField(key, val)}
+                />
+                <UsageStepsEditor
+                  usageSteps={form.usageSteps}
+                  numSteps={form.numSteps}
+                  onChange={(key, val) => setField(key, val)}
+                />
+              </>
             )}
           </div>
 
@@ -1023,6 +1157,11 @@ function ProductsTab({ products, categories, onRefresh }) {
       supabase.from('product_technical_bars').select('*').eq('product_id', product.id).order('sort_order'),
       supabase.from('product_specifications').select('*').eq('product_id', product.id).order('sort_order'),
     ])
+    
+    // Parse usage_steps if it exists
+    const usageSteps = Array.isArray(product.usage_steps) ? product.usage_steps : []
+    const numSteps = usageSteps.length
+    
     setEditData({
       ...product,
       // Ensure all pricing fields are present
@@ -1035,6 +1174,8 @@ function ProductsTab({ products, categories, onRefresh }) {
       techSpecs: specsRes.data || [],
       techDetailsTitle: product.tech_details_title || '',
       techDetailsDescription: product.tech_details_description || '',
+      usageSteps: usageSteps,
+      numSteps: numSteps,
     })
     setShowForm(true)
   }

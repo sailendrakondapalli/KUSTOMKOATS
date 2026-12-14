@@ -9,9 +9,9 @@ const FACEBOOK_COMMUNITY_URL = 'https://facebook.com/'
 
 // Fallback links used if the footer_links table is empty or fails to load
 const FALLBACK_PRODUCT_CATEGORIES = [
-  { url: "/shop/xtreme-kolorz", label: "Xtreme Kolorz" },
-  { url: "/shop/xtreme-wrap", label: "Xtreme Wrap" },
-  { url: "/shop/accessories", label: "Accessories" },
+  { url: "/category/xtreme-kolorz", label: "Xtreme Kolorz" },
+  { url: "/category/xtreme-wrap", label: "Xtreme Wrap" },
+  { url: "/category/accessories", label: "Accessories" },
   { url: "/shop/wholesale", label: "Wholesale" }
 ]
 const FALLBACK_QUICK_LINKS = [

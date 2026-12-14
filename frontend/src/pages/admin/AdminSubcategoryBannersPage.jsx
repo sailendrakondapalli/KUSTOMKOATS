@@ -154,6 +154,7 @@ export default function AdminSubcategoryBannersPage() {
     if (!file) return
     if (!file.type.startsWith('image/')) return toast.error('Only image files allowed')
     if (file.size > 10 * 1024 * 1024) return toast.error('Image must be < 10MB')
+    
     setUploadingField(field)
     try {
       const ext = file.name.split('.').pop()
@@ -316,7 +317,13 @@ export default function AdminSubcategoryBannersPage() {
 
                   {/* Desktop Image */}
                   <div>
-                    <label style={S.label}><Monitor size={12} style={{ display: 'inline', marginRight: 4 }} />Desktop Banner Image</label>
+                    <label style={S.label}>
+                      <Monitor size={12} style={{ display: 'inline', marginRight: 4 }} />
+                      Desktop Banner Image *
+                    </label>
+                    <div style={{ fontSize: '0.6875rem', color: '#888', marginBottom: 8, fontFamily: "'Inter', sans-serif" }}>
+                      Recommended: <strong>Landscape orientation</strong> (e.g., 2048×682, 2048×768, 2056×765)
+                    </div>
                     {form.desktop_image_url && (
                       <div style={{ marginBottom: 8, position: 'relative' }}>
                         <img src={form.desktop_image_url} alt="" style={{ width: '100%', height: 120, objectFit: 'cover', borderRadius: 8, border: '1px solid #E5E5E5' }} />
@@ -336,7 +343,13 @@ export default function AdminSubcategoryBannersPage() {
 
                   {/* Mobile Image */}
                   <div>
-                    <label style={S.label}><Smartphone size={12} style={{ display: 'inline', marginRight: 4 }} />Mobile Banner Image (Optional)</label>
+                    <label style={S.label}>
+                      <Smartphone size={12} style={{ display: 'inline', marginRight: 4 }} />
+                      Mobile Banner Image (Optional)
+                    </label>
+                    <div style={{ fontSize: '0.6875rem', color: '#888', marginBottom: 8, fontFamily: "'Inter', sans-serif" }}>
+                      Recommended: <strong>Portrait orientation</strong> (e.g., 1024×1536)
+                    </div>
                     {form.mobile_image_url && (
                       <div style={{ marginBottom: 8, position: 'relative', width: 120 }}>
                         <img src={form.mobile_image_url} alt="" style={{ width: 120, height: 80, objectFit: 'cover', borderRadius: 8, border: '1px solid #E5E5E5' }} />

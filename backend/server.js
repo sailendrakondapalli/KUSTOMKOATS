@@ -26,6 +26,8 @@ import subcategoriesRoutes from './routes/subcategories.js';
 import adminUsersRoutes from './routes/adminUsers.js';
 import ftpUploadRoutes from './routes/ftpUpload.js';
 import emailRoutes from './routes/emails.js';
+import productMediaRoutes from './routes/productMedia.js';
+import paymentNotificationsRoutes from './routes/paymentNotifications.js';
 
 // Load environment variables
 dotenv.config();
@@ -123,8 +125,12 @@ app.use('/api/subcategories', subcategoriesRoutes);
 app.use('/api/admin/users', adminUsersRoutes);
 app.use('/api/ftp', ftpUploadRoutes);
 app.use('/api/emails', emailRoutes);
+app.use('/api/product-media', productMediaRoutes);
+app.use('/api/internal/notifications', paymentNotificationsRoutes);
 console.log('[SERVER] ✅ FTP routes registered at /api/ftp');
 console.log('[SERVER] ✅ Email routes registered at /api/emails');
+console.log('[SERVER] ✅ Product media routes registered at /api/product-media');
+console.log('[SERVER] ✅ Payment notification routes registered at /api/internal/notifications');
 
 // 404 handler
 app.use((req, res) => {

@@ -1,10 +1,11 @@
 import api from './apiClient'
 
-// Fetch all active codes
+// Fetch all active codes (for admin)
 export async function fetchActiveCodes() {
   try {
-    const response = await api.promo.validate() // Gets all active codes
-    return response.data || []
+    const response = await api.promo.getAll()
+    // Filter active codes only
+    return response.data?.filter(promo => promo.is_active) || []
   } catch (error) {
     console.error('Error fetching active codes:', error)
     return []
@@ -14,7 +15,7 @@ export async function fetchActiveCodes() {
 // Fetch ALL codes (admin)
 export async function fetchAllCodes() {
   try {
-    const response = await api.promo.validate() // Admin endpoint should return all
+    const response = await api.promo.getAll()
     return response.data || []
   } catch (error) {
     console.error('Error fetching all codes:', error)
@@ -87,16 +88,19 @@ export function checkEligibility(promo, { cartSubtotal, cartCategories, usedIds 
  */
 export async function validatePromoCode({ code, userId, cartSubtotal, cartItems = [], cartCategories = [] }) {
   try {
-    const response = await api.promo.validate(code)
+    const response = await api.promo.validate(code, cartSubtotal)
     
-    if (!response.valid) {
-      return { valid: false, message: response.message || 'Invalid promo code' }
+    if (!response.success) {
+      return { valid: false, message: response.error || 'Invalid promo code' }
     }
     
     const promo = response.data
-    const discountAmount = calcItemDiscount(promo, cartItems)
     
-    return { valid: true, promo, discountAmount }
+    return { 
+      valid: true, 
+      promo, 
+      discountAmount: promo.discount_amount || 0 
+    }
   } catch (error) {
     return { valid: false, message: error.message || 'Invalid or expired promo code' }
   }

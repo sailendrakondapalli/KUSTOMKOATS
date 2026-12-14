@@ -1,12 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
 import { Toaster } from 'react-hot-toast'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ErrorBoundary from './components/ErrorBoundary'
-import IntroAnimation from './components/IntroAnimation'
-import IntroVideo from './components/IntroVideo'
 import AnimatedRoutes from './components/AnimatedRoutes'
 import ProtectedAdminRoute from './components/ProtectedAdminRoute'
 import { useAuthStore } from './store/authStore'
@@ -68,7 +66,6 @@ export default function App() {
   const { initialize, user } = useAuthStore()
   const { loadCart } = useCartStore()
   const { loadWishlist } = useWishlistStore()
-  const [showIntro, setShowIntro] = useState(true)
 
   useEffect(() => { initialize() }, [])
 
@@ -80,10 +77,6 @@ export default function App() {
       loadCart(null)
     }
   }, [user])
-
-  const handleIntroComplete = () => {
-    setTimeout(() => setShowIntro(false), 500)
-  }
 
   const toastOptions = {
     duration: 3000,
@@ -120,10 +113,6 @@ export default function App() {
   return (
     <LanguageProvider>
       <HelmetProvider>
-        {/* Intro — only on storefront */}
-        <IntroVideo />
-        {showIntro && <IntroAnimation onComplete={handleIntroComplete} />}
-
         <BrowserRouter>
           <ScrollToTop />
           <Routes>

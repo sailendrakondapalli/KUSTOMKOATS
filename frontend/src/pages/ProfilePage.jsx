@@ -268,7 +268,7 @@ export default function ProfilePage() {
               <Package size={48} className="mx-auto text-[#E5D8C8] mb-3" />
               <p className="text-[#8B6A4A] text-sm mb-4">No orders yet</p>
               <button
-                onClick={() => navigate('/shop/xtreme-kolorz')}
+                onClick={() => navigate('/category/xtreme-kolorz')}
                 className="px-4 py-2 bg-[#5D3A1A] text-white rounded-lg text-sm font-semibold hover:bg-[#7A4E28] transition-all"
               >
                 Start Shopping

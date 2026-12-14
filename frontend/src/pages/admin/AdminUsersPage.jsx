@@ -121,7 +121,8 @@ export default function AdminUsersPage() {
           >
             <option value="">All Roles</option>
             <option value="admin">Admins only</option>
-            <option value="user">Users only</option>
+            <option value="customer">Customers only</option>
+            <option value="wholesaler">Wholesalers only</option>
           </select>
         </div>
 
@@ -206,7 +207,7 @@ export default function AdminUsersPage() {
                     <td style={{ padding: '12px 16px' }}>
                       {u.role === 'admin' ? (
                         <button
-                          onClick={() => handleRoleChange(u, 'user')}
+                          onClick={() => handleRoleChange(u, 'customer')}
                           disabled={updating === u.id || u.id === currentUserId}
                           title={u.id === currentUserId ? "Can't demote yourself" : 'Remove admin access'}
                           style={{

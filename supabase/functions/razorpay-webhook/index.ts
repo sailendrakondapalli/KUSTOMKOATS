@@ -97,6 +97,33 @@ serve(async (req) => {
 
       console.log(`Order ${order.id} updated successfully`)
 
+      // Trigger payment success email notifications via backend
+      try {
+        const backendUrl = Deno.env.get('BACKEND_URL') || 'http://localhost:3001'
+        const serviceRoleKey = SUPABASE_SERVICE_ROLE_KEY
+        
+        const emailResponse = await fetch(`${backendUrl}/api/internal/notifications/payment-success`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${serviceRoleKey}`
+          },
+          body: JSON.stringify({
+            orderId: order.id,
+            userId: order.user_id
+          })
+        })
+        
+        if (!emailResponse.ok) {
+          console.error('Failed to trigger payment success emails:', await emailResponse.text())
+        } else {
+          console.log('✅ Payment success emails triggered')
+        }
+      } catch (emailError) {
+        console.error('Error triggering payment success emails:', emailError)
+        // Don't fail the webhook if email fails
+      }
+
       return new Response(JSON.stringify({ 
         success: true, 
         order_id: order.id,
@@ -144,7 +171,7 @@ serve(async (req) => {
         .single()
 
       // Record payment failure in payment_failures table
-      const { error: failureError } = await supabase
+      const { data: failureRecord, error: failureError } = await supabase
         .from('payment_failures')
         .insert({
           order_id: order?.id || null,
@@ -165,11 +192,41 @@ serve(async (req) => {
           metadata: paymentEntity, // Store full error object
           failed_at: new Date().toISOString(),
         })
+        .select()
+        .single()
 
       if (failureError) {
         console.error('Error recording payment failure:', failureError)
       } else {
         console.log('Payment failure recorded successfully')
+        
+        // Trigger payment failure email notifications via backend
+        try {
+          const backendUrl = Deno.env.get('BACKEND_URL') || 'http://localhost:3001'
+          const serviceRoleKey = SUPABASE_SERVICE_ROLE_KEY
+          
+          const emailResponse = await fetch(`${backendUrl}/api/internal/notifications/payment-failure`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${serviceRoleKey}`
+            },
+            body: JSON.stringify({
+              orderId: order?.id || null,
+              paymentFailureId: failureRecord.id,
+              userId: order?.user_id || null
+            })
+          })
+          
+          if (!emailResponse.ok) {
+            console.error('Failed to trigger payment failure emails:', await emailResponse.text())
+          } else {
+            console.log('✅ Payment failure emails triggered')
+          }
+        } catch (emailError) {
+          console.error('Error triggering payment failure emails:', emailError)
+          // Don't fail the webhook if email fails
+        }
       }
 
       return new Response(JSON.stringify({ 

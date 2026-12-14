@@ -351,7 +351,7 @@ export default function ProductDetailPage() {
           {/* Left — media */}
           <div className="lg:sticky lg:top-24 lg:h-fit space-y-4">
             <div ref={mediaRef} className="relative aspect-square rounded-xl overflow-hidden"
-              style={{ background: '#F8F8F8', border: '1px solid #E5E5E5' }}>
+              style={{ background: imgIdx === 1 ? '#FFFFFF' : '#F8F8F8', border: '1px solid #E5E5E5' }}>
               {/* Wishlist heart - top of product photo */}
               <button onClick={handleWishlist}
                 aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
@@ -363,7 +363,7 @@ export default function ProductDetailPage() {
                   {isCurrentVideo ? (
                     <video src={currentMedia} autoPlay muted loop playsInline className="w-full h-full object-cover" />
                   ) : (
-                    <img src={currentMedia} alt={product.name} className="w-full h-full object-cover"
+                    <img src={currentMedia} alt={product.name} className={`w-full h-full ${imgIdx === 1 ? 'object-contain' : 'object-cover'}`}
                       onError={e => { e.target.src = '/product-fallback.webp' }} />
                   )}
                 </motion.div>
@@ -716,6 +716,75 @@ export default function ProductDetailPage() {
             </div>
           </div>
         </div>
+
+        {/* ── HOW TO USE THIS PRODUCT ── */}
+        {product.usage_steps && Array.isArray(product.usage_steps) && product.usage_steps.length > 0 && (
+          <section className="mt-16 pt-12" style={{ borderTop: '2px solid #F0F0F0' }}>
+            <div className="mb-8">
+              <p className="text-xs font-bold uppercase tracking-widest mb-2"
+                style={{ color: '#CA2A31', fontFamily: "'Inter', sans-serif" }}>
+                INSTRUCTIONS
+              </p>
+              <h2 className="text-3xl font-bold mb-3"
+                style={{ fontFamily: "'Rajdhani', sans-serif", color: '#000000' }}>
+                📋 How to Use This Product
+              </h2>
+              <p className="text-sm text-gray-600" style={{ fontFamily: "'Inter', sans-serif" }}>
+                Follow these steps for optimal results
+              </p>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {product.usage_steps.map((step, index) => (
+                <div
+                  key={index}
+                  className="rounded-xl p-6 transition-all hover:shadow-lg"
+                  style={{
+                    background: '#FFFFFF',
+                    border: '2px solid #F0F0F0',
+                  }}
+                >
+                  <div className="flex items-start gap-4">
+                    <div
+                      className="flex-shrink-0 w-12 h-12 rounded-full flex items-center justify-center font-bold text-lg"
+                      style={{
+                        background: 'linear-gradient(135deg, #CA2A31 0%, #000000 100%)',
+                        color: '#FFFFFF',
+                        fontFamily: "'Inter', sans-serif",
+                      }}
+                    >
+                      {step.step}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-sm font-bold uppercase tracking-wider mb-2"
+                        style={{ color: '#CA2A31', fontFamily: "'Inter', sans-serif" }}>
+                        Step {step.step}
+                      </h3>
+                      <p className="text-base leading-relaxed"
+                        style={{ color: '#333333', fontFamily: "'Inter', sans-serif" }}>
+                        {step.description}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            <div className="mt-8 p-6 rounded-xl" style={{ background: '#F8F8F8', border: '1px solid #E5E5E5' }}>
+              <div className="flex items-start gap-3">
+                <span className="text-2xl">💡</span>
+                <div>
+                  <h3 className="text-sm font-bold mb-2" style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
+                    Pro Tip
+                  </h3>
+                  <p className="text-sm leading-relaxed" style={{ color: '#666666', fontFamily: "'Inter', sans-serif" }}>
+                    Always read the product label and safety instructions before use. For best results, follow the steps in order.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ── TECHNICAL DETAILS ── */}
         {(hasTechDetails || techLoading) && (

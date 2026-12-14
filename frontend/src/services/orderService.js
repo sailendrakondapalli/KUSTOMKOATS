@@ -3,6 +3,7 @@ import { supabase } from '../lib/supabase'
 
 /**
  * Create a Razorpay order via Supabase Edge Function
+ * Returns the Razorpay order object with amount in paise
  */
 export async function createRazorpayOrder(amount, receipt = null) {
   try {
@@ -18,7 +19,9 @@ export async function createRazorpayOrder(amount, receipt = null) {
       throw new Error(error.message || 'Failed to create Razorpay order')
     }
     
-    return data
+    // Edge function returns { success: true, order: {...} }
+    // Extract and return just the order object
+    return data.order
   } catch (error) {
     console.error('Error creating Razorpay order:', error)
     throw new Error(error.message || 'Failed to create payment order')

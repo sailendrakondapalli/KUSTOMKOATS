@@ -1,18 +1,20 @@
-import * as productService from '../services/productService.js';
+import { ProductService } from '../services/productService.js';
 
 /**
  * Get all products (public)
  */
 export async function getProducts(req, res) {
   try {
-    const { category, search, limit = 50, offset = 0 } = req.query;
+    const { category, search, limit = 50, offset = 0, sort = 'created_at', order = 'desc' } = req.query;
     
-    const result = await productService.fetchProducts({ 
+    const result = await ProductService.list({ 
       category, 
       search, 
       limit: parseInt(limit), 
-      offset: parseInt(offset) 
-    });
+      offset: parseInt(offset),
+      sort,
+      order
+    }, req.user);
 
     res.json({ 
       data: result.products, 
@@ -35,7 +37,7 @@ export async function getProducts(req, res) {
 export async function getProduct(req, res) {
   try {
     const { id } = req.params;
-    const product = await productService.fetchProduct(id);
+    const product = await ProductService.get(id);
 
     res.json({ data: product });
   } catch (error) {
@@ -56,7 +58,7 @@ export async function getProduct(req, res) {
 export async function createProduct(req, res) {
   try {
     const productData = req.body;
-    const product = await productService.createNewProduct(productData, req.user.id);
+    const product = await ProductService.create(productData, req.user);
 
     res.status(201).json({ 
       success: true, 
@@ -80,7 +82,7 @@ export async function updateProduct(req, res) {
     const { id } = req.params;
     const updates = req.body;
 
-    const product = await productService.updateExistingProduct(id, updates);
+    const product = await ProductService.update(id, updates, req.user);
 
     res.json({ 
       success: true, 
@@ -105,7 +107,7 @@ export async function updateProduct(req, res) {
 export async function deleteProduct(req, res) {
   try {
     const { id } = req.params;
-    await productService.removeProduct(id);
+    await ProductService.remove(id, req.user);
 
     res.json({ 
       success: true, 
@@ -129,7 +131,7 @@ export async function deleteProduct(req, res) {
 export async function getProductBundles(req, res) {
   try {
     const { id } = req.params;
-    const bundles = await productService.fetchProductBundles(id);
+    const bundles = await ProductService.getBundles(id);
 
     res.json({ data: bundles });
   } catch (error) {
@@ -149,7 +151,7 @@ export async function updateProductBundles(req, res) {
     const { id } = req.params;
     const { bundle_ids } = req.body;
 
-    await productService.updateBundles(id, bundle_ids);
+    await ProductService.replaceBundles(id, bundle_ids, req.user);
 
     res.json({ 
       success: true,

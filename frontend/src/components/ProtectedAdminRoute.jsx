@@ -21,54 +21,69 @@ export default function ProtectedAdminRoute({ children }) {
   useEffect(() => {
     const checkAdminAccess = async () => {
       if (!user) {
+        console.log('[ProtectedAdminRoute] No user logged in');
         setChecking(false);
         setIsAdmin(false);
         return;
       }
+
+      console.log('[ProtectedAdminRoute] Checking admin access for user:', user.email, '| ID:', user.id);
 
       try {
         // Check role from users table (or profiles table as fallback)
         let adminFound = false;
 
         // Try users table first
-        const { data: userData } = await supabase
+        const { data: userData, error: userError } = await supabase
           .from('users')
           .select('role')
           .eq('id', user.id)
           .single();
 
+        console.log('[ProtectedAdminRoute] users table check:', { role: userData?.role, error: userError?.message });
+
         if (userData?.role === 'admin') {
           adminFound = true;
+          console.log('[ProtectedAdminRoute] ✅ Admin role found in users table');
         }
 
         // Fallback: check profiles table
         if (!adminFound) {
-          const { data: profileData } = await supabase
+          const { data: profileData, error: profileError } = await supabase
             .from('profiles')
             .select('role')
             .eq('id', user.id)
             .single();
 
+          console.log('[ProtectedAdminRoute] profiles table check:', { role: profileData?.role, error: profileError?.message });
+
           if (profileData?.role === 'admin') {
             adminFound = true;
+            console.log('[ProtectedAdminRoute] ✅ Admin role found in profiles table');
           }
         }
 
         // Last fallback: check Supabase JWT metadata (set via dashboard)
         if (!adminFound) {
-          if (user.user_metadata?.role === 'admin' || user.app_metadata?.role === 'admin') {
+          const metaRole = user.user_metadata?.role || user.app_metadata?.role;
+          console.log('[ProtectedAdminRoute] metadata check:', { metaRole });
+          
+          if (metaRole === 'admin') {
             adminFound = true;
+            console.log('[ProtectedAdminRoute] ✅ Admin role found in metadata');
           }
         }
 
         if (adminFound) {
+          console.log('[ProtectedAdminRoute] ✅ ADMIN ACCESS GRANTED');
           setIsAdmin(true);
         } else {
+          console.log('[ProtectedAdminRoute] ❌ ADMIN ACCESS DENIED - No admin role found');
           setIsAdmin(false);
           toast.error('Access denied. Admin privileges required.');
         }
       } catch (error) {
-        console.error('Error checking admin access:', error);
+        console.error('[ProtectedAdminRoute] Error checking admin access:', error);
         setIsAdmin(false);
         toast.error('Error verifying admin access');
       } finally {

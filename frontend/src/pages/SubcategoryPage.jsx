@@ -33,41 +33,18 @@ function SubcategoryHeroBanner({ banner, subcategoryName }) {
     : banner.desktop_image_url
 
   return (
-    <section style={{ position: 'relative', minHeight: isMobile ? 240 : 380, background: '#000', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
+    <section style={{ position: 'relative', background: '#000', display: 'flex', alignItems: 'center', overflow: 'hidden', width: '100%' }}>
       {bgImage && (
         <img src={bgImage} alt={banner.heading || subcategoryName}
-          style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: 0.5 }}
+          style={{ 
+            display: 'block',
+            width: '100%', 
+            height: 'auto',
+            maxWidth: '100%',
+            objectFit: 'contain'
+          }} 
           loading="eager" />
       )}
-      <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.3) 60%, rgba(0,0,0,0.1) 100%)' }} />
-      <div style={{ position: 'relative', zIndex: 2, maxWidth: 1280, margin: '0 auto', padding: isMobile ? '60px 20px 40px' : '100px 48px 80px', width: '100%', boxSizing: 'border-box' }}>
-        {banner.heading && (
-          <h1 style={{
-            color: '#FFF',
-            fontFamily: "'Rajdhani', sans-serif",
-            fontSize: isMobile ? '2rem' : 'clamp(2.5rem, 5vw, 4rem)',
-            fontWeight: 700,
-            margin: '0 0 12px',
-            lineHeight: 1.1,
-            maxWidth: 600,
-          }}>
-            {banner.heading}
-          </h1>
-        )}
-        {banner.subheading && (
-          <p style={{ color: 'rgba(255,255,255,0.8)', fontFamily: "'Inter', sans-serif", fontSize: isMobile ? '0.9375rem' : '1.0625rem', maxWidth: 520, margin: '0 0 24px', lineHeight: 1.6 }}>
-            {banner.subheading}
-          </p>
-        )}
-        {banner.cta_text && banner.cta_link && (
-          <Link to={banner.cta_link}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '12px 28px', background: '#CA2A31', color: '#FFF', borderRadius: 6, fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', fontWeight: 600, textDecoration: 'none', transition: 'background 0.2s' }}
-            onMouseEnter={e => e.currentTarget.style.background = '#B02228'}
-            onMouseLeave={e => e.currentTarget.style.background = '#CA2A31'}>
-            {banner.cta_text} <ArrowRight size={16} />
-          </Link>
-        )}
-      </div>
     </section>
   )
 }

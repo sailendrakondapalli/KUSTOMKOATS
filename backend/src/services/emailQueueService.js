@@ -89,7 +89,7 @@ export async function getPendingEmails(limit = 10) {
       .select('*')
       .eq('status', 'pending')
       .lte('scheduled_at', new Date().toISOString())
-      .lt('retry_count', supabase.rpc('max_retries')) // Use column reference
+      .lt('retry_count', 3) // Max retries = 3 (matches default in markEmailFailed)
       .order('priority', { ascending: true })
       .order('created_at', { ascending: true })
       .limit(limit);

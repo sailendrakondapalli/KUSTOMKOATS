@@ -396,12 +396,25 @@ export default function AdminPaymentFailuresPage() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex flex-col">
-                        <span className="text-sm font-semibold text-red-600">
-                          {failure.error_code}
-                        </span>
-                        <span className="text-xs text-gray-600 truncate max-w-xs">
-                          {failure.error_description}
-                        </span>
+                        {failure.error_code === 'USER_CANCELLED' ? (
+                          <>
+                            <span className="text-sm font-semibold text-orange-600">
+                              USER CANCELLED
+                            </span>
+                            <span className="text-xs text-gray-600">
+                              Payment cancelled by user
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="text-sm font-semibold text-red-600">
+                              {failure.error_code}
+                            </span>
+                            <span className="text-xs text-gray-600 truncate max-w-xs">
+                              {failure.error_description}
+                            </span>
+                          </>
+                        )}
                       </div>
                     </td>
                     <td className="px-4 py-3 text-sm text-gray-900 uppercase">
@@ -514,32 +527,90 @@ export default function AdminPaymentFailuresPage() {
                 </div>
 
                 {/* Error Details */}
-                <div className="border-2 border-red-200 bg-red-50 rounded-lg p-4">
-                  <h3 className="text-lg font-semibold text-red-800 mb-3 flex items-center gap-2">
+                <div className={`border-2 rounded-lg p-4 ${
+                  selectedFailure.error_code === 'USER_CANCELLED' 
+                    ? 'border-orange-200 bg-orange-50' 
+                    : 'border-red-200 bg-red-50'
+                }`}>
+                  <h3 className={`text-lg font-semibold mb-3 flex items-center gap-2 ${
+                    selectedFailure.error_code === 'USER_CANCELLED' 
+                      ? 'text-orange-800' 
+                      : 'text-red-800'
+                  }`}>
                     <AlertCircle size={20} />
-                    Error Details
+                    {selectedFailure.error_code === 'USER_CANCELLED' ? 'Cancellation Details' : 'Error Details'}
                   </h3>
                   <div className="space-y-2 text-sm">
                     <div>
-                      <span className="text-red-700 font-medium">Error Code:</span>
-                      <p className="font-bold text-red-900">{selectedFailure.error_code}</p>
+                      <span className={`font-medium ${
+                        selectedFailure.error_code === 'USER_CANCELLED' 
+                          ? 'text-orange-700' 
+                          : 'text-red-700'
+                      }`}>
+                        {selectedFailure.error_code === 'USER_CANCELLED' ? 'Status:' : 'Error Code:'}
+                      </span>
+                      <p className={`font-bold ${
+                        selectedFailure.error_code === 'USER_CANCELLED' 
+                          ? 'text-orange-900' 
+                          : 'text-red-900'
+                      }`}>
+                        {selectedFailure.error_code === 'USER_CANCELLED' 
+                          ? 'Payment Cancelled by User' 
+                          : selectedFailure.error_code}
+                      </p>
                     </div>
                     <div>
-                      <span className="text-red-700 font-medium">Description:</span>
-                      <p className="text-red-900">{selectedFailure.error_description}</p>
+                      <span className={`font-medium ${
+                        selectedFailure.error_code === 'USER_CANCELLED' 
+                          ? 'text-orange-700' 
+                          : 'text-red-700'
+                      }`}>Description:</span>
+                      <p className={
+                        selectedFailure.error_code === 'USER_CANCELLED' 
+                          ? 'text-orange-900' 
+                          : 'text-red-900'
+                      }>
+                        {selectedFailure.error_code === 'USER_CANCELLED' 
+                          ? 'User closed the payment window before completing the transaction' 
+                          : selectedFailure.error_description}
+                      </p>
                     </div>
                     <div className="grid grid-cols-3 gap-4">
                       <div>
-                        <span className="text-red-700 font-medium">Source:</span>
-                        <p className="text-red-900">{selectedFailure.error_source}</p>
+                        <span className={`font-medium ${
+                          selectedFailure.error_code === 'USER_CANCELLED' 
+                            ? 'text-orange-700' 
+                            : 'text-red-700'
+                        }`}>Source:</span>
+                        <p className={
+                          selectedFailure.error_code === 'USER_CANCELLED' 
+                            ? 'text-orange-900' 
+                            : 'text-red-900'
+                        }>{selectedFailure.error_source}</p>
                       </div>
                       <div>
-                        <span className="text-red-700 font-medium">Step:</span>
-                        <p className="text-red-900">{selectedFailure.error_step}</p>
+                        <span className={`font-medium ${
+                          selectedFailure.error_code === 'USER_CANCELLED' 
+                            ? 'text-orange-700' 
+                            : 'text-red-700'
+                        }`}>Step:</span>
+                        <p className={
+                          selectedFailure.error_code === 'USER_CANCELLED' 
+                            ? 'text-orange-900' 
+                            : 'text-red-900'
+                        }>{selectedFailure.error_step}</p>
                       </div>
                       <div>
-                        <span className="text-red-700 font-medium">Reason:</span>
-                        <p className="text-red-900">{selectedFailure.error_reason}</p>
+                        <span className={`font-medium ${
+                          selectedFailure.error_code === 'USER_CANCELLED' 
+                            ? 'text-orange-700' 
+                            : 'text-red-700'
+                        }`}>Reason:</span>
+                        <p className={
+                          selectedFailure.error_code === 'USER_CANCELLED' 
+                            ? 'text-orange-900' 
+                            : 'text-red-900'
+                        }>{selectedFailure.error_reason}</p>
                       </div>
                     </div>
                   </div>
