@@ -45,15 +45,28 @@ async function sendEmail() {
     let customerEmail, customerName;
     
     if (order.user_id) {
+      // Try profiles table first
       const { data: profile } = await supabase
         .from('profiles')
         .select('email, full_name')
         .eq('id', order.user_id)
         .single();
       
-      customerEmail = profile?.email;
-      customerName = profile?.full_name || 'Customer';
-    } else {
+      if (profile?.email) {
+        customerEmail = profile.email;
+        customerName = profile.full_name || 'Customer';
+      } else {
+        // Fallback to auth.users
+        const { data: authUser } = await supabase.auth.admin.getUserById(order.user_id);
+        if (authUser?.user?.email) {
+          customerEmail = authUser.user.email;
+          customerName = authUser.user.user_metadata?.full_name || 'Customer';
+        }
+      }
+    }
+    
+    // If still no email, check guest_email
+    if (!customerEmail && order.guest_email) {
       customerEmail = order.guest_email;
       customerName = order.guest_name || 'Customer';
     }
