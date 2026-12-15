@@ -579,7 +579,8 @@ export async function sendOrderConfirmationEmail({
 }
 
 /**
- * Send new order notification to admin
+ * Send new order notification to admin(s)
+ * Uses notification engine to send to ALL active admins dynamically
  */
 export async function sendNewOrderNotificationToAdmin({
   orderId,
@@ -658,20 +659,29 @@ export async function sendNewOrderNotificationToAdmin({
   `;
 
   const html = emailTemplate(content, 'Admin Order Notification');
+  const subject = `🛍️ New Order #${safeDisplayOrderId} — ₹${Number(total).toLocaleString('en-IN')}`;
 
-  const idempotencyKey = generateOrderEmailIdempotencyKey('new_order_admin', orderId);
+  // Import notification engine dynamically to avoid circular dependency
+  const { sendNotification } = await import('./notificationEngine.js');
 
-  return sendEmailQueued({
-    to: process.env.ADMIN_EMAIL || process.env.RECEIVER_EMAIL || process.env.SMTP_USER,
-    recipientName: 'Admin',
-    emailType: 'new_order_admin',
-    subject: `🛍️ New Order #${safeDisplayOrderId} — ₹${Number(total).toLocaleString('en-IN')}`,
-    html,
+  // Use notification engine to send to business email + all active admins
+  const result = await sendNotification({
+    eventType: 'new_order_admin',
+    severity: 'SUCCESS',
+    adminEmailTemplate: {
+      subject,
+      html,
+    },
     relatedOrderId,
     priority: 2,
-    idempotencyKey,
     metadata: { orderId, displayOrderId, customerEmail, total },
+    createAdminDashboardNotification: true,
+    adminNotificationTitle: `New Order #${safeDisplayOrderId}`,
+    adminNotificationMessage: `Payment successful for order from ${safeCustomerName} (${safeCustomerEmail}). Amount: ₹${Number(total).toLocaleString('en-IN')}`,
+    adminNotificationActionUrl: `/admin/orders/${orderId}`,
   });
+
+  return result;
 }
 
 // ============================================

@@ -6,6 +6,11 @@ import {
   sendOrderConfirmationEmail,
   sendNewOrderNotificationToAdmin,
 } from './emailServiceEnhanced.js';
+import { 
+  getActiveAdmins, 
+  createAdminNotification, 
+  sendNotification 
+} from './notificationEngine.js';
 
 /**
  * Handle payment success - Send emails to customer and admin
@@ -15,7 +20,7 @@ export async function handlePaymentSuccess({ orderId, userId }) {
   try {
     console.log(`📧 Sending payment success emails for order ${orderId}`);
 
-    // Fetch order details with user and items
+    // Fetch order details with items
     const { data: order, error } = await supabase
       .from('orders')
       .select(`
@@ -23,14 +28,8 @@ export async function handlePaymentSuccess({ orderId, userId }) {
         order_items (
           *,
           products (
-            name,
-            product_name
+            name
           )
-        ),
-        profiles!orders_user_id_fkey (
-          email,
-          full_name,
-          phone
         )
       `)
       .eq('id', orderId)
@@ -41,19 +40,38 @@ export async function handlePaymentSuccess({ orderId, userId }) {
       return { success: false, error: 'Order not found' };
     }
 
-    const customerEmail = order.profiles?.email;
-    const customerName = order.profiles?.full_name || 'Customer';
+    // Get customer details from orders table (guest checkout fields)
+    let customerEmail = order.guest_email; 
+    let customerName = order.guest_name || 'Customer';
+    let customerPhone = order.guest_phone;
+
+    // If user_id exists, try to get details from users table (registered users)
+    if (order.user_id) {
+      const { data: user } = await supabase
+        .from('users')
+        .select('email, name, phone')
+        .eq('id', order.user_id)
+        .single();
+      
+      if (user) {
+        customerEmail = user.email || customerEmail;
+        customerName = user.name || customerName;
+        customerPhone = user.phone || customerPhone;
+      }
+    }
+
     const displayOrderId = order.display_order_id || order.id;
 
     if (!customerEmail) {
       console.error('No customer email found for order:', orderId);
+      console.log('Order type:', order.order_type, '| Guest name:', order.guest_name);
       return { success: false, error: 'Customer email not found' };
     }
 
     // Prepare items for email
     const items = (order.order_items || []).map(item => ({
-      name: item.products?.name || item.products?.product_name || 'Product',
-      product_name: item.products?.name || item.products?.product_name || 'Product',
+      name: item.products?.name || 'Product',
+      product_name: item.products?.name || 'Product',
       quantity: item.quantity,
       price: item.price_at_purchase || item.price,
     }));
@@ -89,7 +107,7 @@ export async function handlePaymentSuccess({ orderId, userId }) {
       relatedUserId: userId,
     });
 
-    // Send new order notification to admin
+    // Send new order notification to admin(s) - using centralized notification engine
     await sendNewOrderNotificationToAdmin({
       orderId: order.id,
       displayOrderId: displayOrderId,
@@ -99,6 +117,23 @@ export async function handlePaymentSuccess({ orderId, userId }) {
       total: order.total_amount || order.total,
       paymentMethod: order.payment_method || 'Razorpay',
       relatedOrderId: order.id,
+    });
+
+    // Create admin dashboard notification
+    await createAdminNotification({
+      eventType: 'payment_success',
+      severity: 'SUCCESS',
+      title: `New Order #${displayOrderId}`,
+      message: `Payment successful for order from ${customerName} (${customerEmail}). Amount: ₹${(order.total_amount || order.total).toLocaleString('en-IN')}`,
+      relatedOrderId: order.id,
+      relatedUserId: userId,
+      metadata: {
+        customerName,
+        customerEmail,
+        amount: order.total_amount || order.total,
+        itemCount: items.length,
+      },
+      actionUrl: `/admin/orders/${order.id}`,
     });
 
     console.log(`✅ Payment success emails sent for order ${orderId}`);
@@ -127,18 +162,15 @@ export async function handlePaymentFailure({ orderId, paymentFailureId, userId }
           display_order_id,
           total_amount,
           total,
+          guest_email,
+          guest_name,
+          guest_phone,
           order_items (
             *,
             products (
-              name,
-              product_name
+              name
             )
           )
-        ),
-        profiles!payment_failures_user_id_fkey (
-          email,
-          full_name,
-          phone
         )
       `)
       .eq('id', paymentFailureId)
@@ -149,10 +181,28 @@ export async function handlePaymentFailure({ orderId, paymentFailureId, userId }
       return { success: false, error: 'Payment failure record not found' };
     }
 
-    const customerEmail = failure.customer_email || failure.profiles?.email;
-    const customerName = failure.customer_name || failure.profiles?.full_name || 'Customer';
-    const customerPhone = failure.customer_phone || failure.profiles?.phone;
     const order = failure.orders;
+    
+    // Get customer details - priority: failure record > order record > user table
+    let customerEmail = failure.customer_email || order?.guest_email;
+    let customerName = failure.customer_name || order?.guest_name || 'Customer';
+    let customerPhone = failure.customer_phone || order?.guest_phone;
+    
+    // If user_id exists, try to get details from users table
+    if (failure.user_id) {
+      const { data: user } = await supabase
+        .from('users')
+        .select('email, name, phone')
+        .eq('id', failure.user_id)
+        .single();
+      
+      if (user) {
+        customerEmail = customerEmail || user.email;
+        customerName = user.name || customerName;
+        customerPhone = user.phone || customerPhone;
+      }
+    }
+    
     const displayOrderId = order?.display_order_id || order?.id || 'N/A';
 
     if (!customerEmail) {
@@ -162,8 +212,8 @@ export async function handlePaymentFailure({ orderId, paymentFailureId, userId }
 
     // Prepare items for email
     const items = order?.order_items ? order.order_items.map(item => ({
-      name: item.products?.name || item.products?.product_name || 'Product',
-      product_name: item.products?.name || item.products?.product_name || 'Product',
+      name: item.products?.name || 'Product',
+      product_name: item.products?.name || 'Product',
       quantity: item.quantity,
       price: item.price_at_purchase || item.price,
     })) : [];
@@ -182,7 +232,7 @@ export async function handlePaymentFailure({ orderId, paymentFailureId, userId }
       relatedUserId: userId || failure.user_id,
     });
 
-    // Send payment failure notification to admin
+    // Send payment failure notification to admin(s) - using centralized notification engine
     await sendPaymentFailureAdminEmail({
       orderId: order?.id || orderId,
       displayOrderId: displayOrderId,
@@ -196,6 +246,26 @@ export async function handlePaymentFailure({ orderId, paymentFailureId, userId }
       items: items,
       paymentFailureId: failure.id,
       relatedOrderId: order?.id || orderId,
+    });
+
+    // Create admin dashboard notification for payment failure
+    await createAdminNotification({
+      eventType: 'payment_failed',
+      severity: 'WARNING',
+      title: `Payment Failed - Order #${displayOrderId}`,
+      message: `Payment failed for ${customerName} (${customerEmail}). Error: ${failure.error_code} - ${failure.error_description || failure.error_reason}`,
+      relatedOrderId: order?.id || orderId,
+      relatedUserId: userId || failure.user_id,
+      relatedPaymentFailureId: failure.id,
+      metadata: {
+        customerName,
+        customerEmail,
+        amount: failure.amount,
+        errorCode: failure.error_code,
+        errorReason: failure.error_description || failure.error_reason,
+        paymentMethod: failure.payment_method,
+      },
+      actionUrl: `/admin/payment-failures`,
     });
 
     console.log(`✅ Payment failure emails sent for order ${orderId}`);
