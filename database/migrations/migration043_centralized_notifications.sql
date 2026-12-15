@@ -5,6 +5,33 @@
 -- ============================================
 -- 1. Admin Notifications Table
 -- ============================================
+-- Note: This table was initially created in migration023, we're updating its schema here
+
+-- First, check if we need to migrate from old schema to new schema
+DO $$
+BEGIN
+  -- Rename 'type' column to 'event_type' if it exists
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_schema = 'public' 
+    AND table_name = 'admin_notifications' 
+    AND column_name = 'type'
+  ) THEN
+    ALTER TABLE public.admin_notifications RENAME COLUMN type TO event_type;
+  END IF;
+  
+  -- Rename 'order_id' to 'related_order_id' if it exists
+  IF EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_schema = 'public' 
+    AND table_name = 'admin_notifications' 
+    AND column_name = 'order_id'
+  ) THEN
+    ALTER TABLE public.admin_notifications RENAME COLUMN order_id TO related_order_id;
+  END IF;
+END $$;
+
+-- Create the table if it doesn't exist (for fresh installations)
 CREATE TABLE IF NOT EXISTS public.admin_notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   
@@ -31,6 +58,35 @@ CREATE TABLE IF NOT EXISTS public.admin_notifications (
   -- Tracking
   notification_key VARCHAR(500) UNIQUE -- Prevents duplicate notifications
 );
+
+-- Add new columns if they don't exist (for existing tables from migration023)
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'admin_notifications' AND column_name = 'severity') THEN
+    ALTER TABLE public.admin_notifications ADD COLUMN severity VARCHAR(20) NOT NULL DEFAULT 'INFO';
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'admin_notifications' AND column_name = 'related_user_id') THEN
+    ALTER TABLE public.admin_notifications ADD COLUMN related_user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'admin_notifications' AND column_name = 'related_payment_failure_id') THEN
+    ALTER TABLE public.admin_notifications ADD COLUMN related_payment_failure_id UUID REFERENCES public.payment_failures(id) ON DELETE SET NULL;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'admin_notifications' AND column_name = 'action_url') THEN
+    ALTER TABLE public.admin_notifications ADD COLUMN action_url TEXT;
+  END IF;
+  
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'admin_notifications' AND column_name = 'notification_key') THEN
+    ALTER TABLE public.admin_notifications ADD COLUMN notification_key VARCHAR(500) UNIQUE;
+  END IF;
+  
+  -- Drop old is_read column if it exists (we're using a separate table now)
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'admin_notifications' AND column_name = 'is_read') THEN
+    ALTER TABLE public.admin_notifications DROP COLUMN is_read;
+  END IF;
+END $$;
 
 -- Indexes for admin_notifications
 CREATE INDEX IF NOT EXISTS idx_admin_notifications_event_type ON public.admin_notifications(event_type);
@@ -189,6 +245,11 @@ ALTER TABLE public.webhook_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shiprocket_shipments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.shiprocket_status_history ENABLE ROW LEVEL SECURITY;
 
+-- Drop existing policies for admin_notifications if they exist (from migration023)
+DROP POLICY IF EXISTS "Admins can view all notifications" ON public.admin_notifications;
+DROP POLICY IF EXISTS "Admins can update notifications" ON public.admin_notifications;
+DROP POLICY IF EXISTS "System can insert notifications" ON public.admin_notifications;
+
 -- Admin Notifications - Only admins can view
 CREATE POLICY "Admins can view all notifications"
   ON public.admin_notifications
@@ -203,6 +264,7 @@ CREATE POLICY "Admins can view all notifications"
   );
 
 -- Admin Notification Reads - Admins can manage their own read status
+DROP POLICY IF EXISTS "Admins can manage their own read status" ON public.admin_notification_reads;
 CREATE POLICY "Admins can manage their own read status"
   ON public.admin_notification_reads
   FOR ALL
@@ -217,6 +279,7 @@ CREATE POLICY "Admins can manage their own read status"
   );
 
 -- Webhook Events - Only admins can view
+DROP POLICY IF EXISTS "Admins can view webhook events" ON public.webhook_events;
 CREATE POLICY "Admins can view webhook events"
   ON public.webhook_events
   FOR SELECT
@@ -230,6 +293,7 @@ CREATE POLICY "Admins can view webhook events"
   );
 
 -- Shiprocket Shipments - Admins can view all, customers can view their own
+DROP POLICY IF EXISTS "Admins can view all shipments" ON public.shiprocket_shipments;
 CREATE POLICY "Admins can view all shipments"
   ON public.shiprocket_shipments
   FOR SELECT
@@ -242,6 +306,7 @@ CREATE POLICY "Admins can view all shipments"
     )
   );
 
+DROP POLICY IF EXISTS "Customers can view their own shipments" ON public.shiprocket_shipments;
 CREATE POLICY "Customers can view their own shipments"
   ON public.shiprocket_shipments
   FOR SELECT
@@ -255,6 +320,7 @@ CREATE POLICY "Customers can view their own shipments"
   );
 
 -- Shiprocket Status History - Follow shipment access rules
+DROP POLICY IF EXISTS "Admins can view all status history" ON public.shiprocket_status_history;
 CREATE POLICY "Admins can view all status history"
   ON public.shiprocket_status_history
   FOR SELECT
@@ -267,6 +333,7 @@ CREATE POLICY "Admins can view all status history"
     )
   );
 
+DROP POLICY IF EXISTS "Customers can view their own shipment history" ON public.shiprocket_status_history;
 CREATE POLICY "Customers can view their own shipment history"
   ON public.shiprocket_status_history
   FOR SELECT
@@ -332,14 +399,78 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- ============================================
 
 -- Composite indexes for common queries
-CREATE INDEX IF NOT EXISTS idx_admin_notifications_unread 
-  ON public.admin_notifications(created_at DESC)
-  WHERE id NOT IN (SELECT notification_id FROM public.admin_notification_reads);
+-- Note: Cannot use subquery in partial index, so we index all notifications by created_at
+-- The unread filtering will be done in the query itself using NOT EXISTS
+CREATE INDEX IF NOT EXISTS idx_admin_notifications_created_desc 
+  ON public.admin_notifications(created_at DESC);
 
 CREATE INDEX IF NOT EXISTS idx_webhook_events_unprocessed 
   ON public.webhook_events(created_at)
   WHERE processed = FALSE;
 
 -- ============================================
--- Migration Complete
+-- 11. Update Triggers from Migration023
+-- ============================================
+-- Update triggers to use new column names (type -> event_type, order_id -> related_order_id)
+
+CREATE OR REPLACE FUNCTION notify_admin_new_order()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO admin_notifications (
+    event_type,
+    title,
+    message,
+    related_order_id,
+    metadata
+  ) VALUES (
+    'new_order',
+    'New Order Received',
+    CASE 
+      WHEN NEW.guest_name IS NOT NULL 
+      THEN 'Order from ' || NEW.guest_name || ' (Guest) - ₹' || NEW.total_amount
+      ELSE 'Order from Customer - ₹' || NEW.total_amount
+    END,
+    NEW.id,
+    jsonb_build_object(
+      'order_id', NEW.id,
+      'total_amount', NEW.total_amount,
+      'payment_status', NEW.payment_status,
+      'customer_name', COALESCE(NEW.guest_name, 'Customer'),
+      'customer_email', NEW.guest_email
+    )
+  );
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE OR REPLACE FUNCTION notify_admin_payment_success()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF OLD.payment_status != NEW.payment_status 
+     AND NEW.payment_status IN ('paid', 'completed', 'success') THEN
+    INSERT INTO admin_notifications (
+      event_type,
+      title,
+      message,
+      related_order_id,
+      metadata
+    ) VALUES (
+      'payment_success',
+      'Payment Confirmed',
+      'Payment confirmed for order - ₹' || NEW.total_amount,
+      NEW.id,
+      jsonb_build_object(
+        'order_id', NEW.id,
+        'total_amount', NEW.total_amount,
+        'payment_id', NEW.razorpay_payment_id,
+        'customer_name', COALESCE(NEW.guest_name, 'Customer')
+      )
+    );
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- ============================================
+-- 12. Migration Complete
 -- ============================================
