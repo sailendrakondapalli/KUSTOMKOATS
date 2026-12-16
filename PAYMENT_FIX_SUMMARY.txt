@@ -1,0 +1,75 @@
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                     🚨 PAYMENT FIX - IMMEDIATE ACTION                     ║
+╚═══════════════════════════════════════════════════════════════════════════╝
+
+PROBLEM:
+--------
+❌ Money being debited but orders stuck in "pending"
+❌ Error: "COALESCE types text and uuid cannot be matched"
+❌ You're losing money with every test order
+
+THE FIX (3 Steps):
+------------------
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│ STEP 1: Fix Database (2 min)                                           │
+├─────────────────────────────────────────────────────────────────────────┤
+│ 1. Open: https://supabase.com/dashboard                                │
+│ 2. Go to: Your Project → SQL Editor → New Query                        │
+│ 3. Run file: database/migrations/migration045_fix_payment_update.sql   │
+│ 4. Click "Run"                                                          │
+│ 5. Should see: "Success. No rows returned"                              │
+└─────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│ STEP 2: Recover Stuck Orders (1 min)                                   │
+├─────────────────────────────────────────────────────────────────────────┤
+│ 1. In Supabase SQL Editor (same place)                                 │
+│ 2. Run file: FIX_ALL_STUCK_ORDERS.sql                                  │
+│ 3. Click "Run"                                                          │
+│ 4. See: Number of recovered orders                                      │
+└─────────────────────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────────┐
+│ STEP 3: Test Payment (2 min)                                           │
+├─────────────────────────────────────────────────────────────────────────┤
+│ ✅ Backend running: localhost:3001                                      │
+│ ✅ Frontend running: localhost:5173                                     │
+│                                                                         │
+│ 1. Go to: http://localhost:5173                                        │
+│ 2. Add product to cart                                                  │
+│ 3. Checkout with ₹1 payment                                            │
+│ 4. Should work! ✅                                                      │
+└─────────────────────────────────────────────────────────────────────────┘
+
+WHAT WAS CHANGED:
+-----------------
+✅ backend/routes/payment.js         - Now uses RPC function
+✅ migration045 (NEW)                 - Database function to bypass error
+✅ FIX_ALL_STUCK_ORDERS.sql (NEW)    - Recovery script
+
+FILES TO CHECK:
+---------------
+📄 DEPLOY_PAYMENT_FIX_NOW.md         - Detailed 3-step guide
+📄 PAYMENT_FIX_GUIDE.md              - Technical details & verification
+📄 FIX_ALL_STUCK_ORDERS.sql          - SQL to recover stuck orders
+📄 migration045_fix_payment_update.sql - Database fix
+
+AFTER LOCALHOST WORKS:
+----------------------
+1. git add .
+2. git commit -m "Fix: Payment COALESCE error"
+3. git push origin main
+4. Render will auto-deploy
+5. Done! ✅
+
+VERIFY SUCCESS:
+---------------
+✅ Order status changes to "confirmed"
+✅ No COALESCE error in logs
+✅ 10 emails queued (customer + business + 8 admins)
+✅ Emails sent within 60 seconds
+
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                  START WITH STEP 1 IN SUPABASE NOW!                       ║
+╚═══════════════════════════════════════════════════════════════════════════╝

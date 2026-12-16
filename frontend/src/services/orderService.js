@@ -29,7 +29,7 @@ export async function createRazorpayOrder(amount, receipt = null) {
 }
 
 /**
- * Verify Razorpay payment signature via Supabase Edge Function
+ * Verify Razorpay payment signature via Backend API (instead of Supabase Edge Function)
  */
 export async function verifyRazorpayPayment({ 
   razorpay_order_id, 
@@ -38,23 +38,17 @@ export async function verifyRazorpayPayment({
   order_id 
 }) {
   try {
-    const { data, error } = await supabase.functions.invoke('verify-razorpay-payment', {
-      body: {
-        razorpay_order_id,
-        razorpay_payment_id,
-        razorpay_signature,
-        order_id
-      }
-    })
+    const response = await api.payment.verifyRazorpay({
+      razorpay_order_id,
+      razorpay_payment_id,
+      razorpay_signature,
+      order_id
+    });
     
-    if (error) {
-      throw new Error(error.message || 'Payment verification failed')
-    }
-    
-    return data
+    return response.data;
   } catch (error) {
-    console.error('Error verifying payment:', error)
-    throw new Error(error.message || 'Payment verification failed')
+    console.error('Error verifying payment:', error);
+    throw new Error(error.response?.data?.error || error.message || 'Payment verification failed');
   }
 }
 

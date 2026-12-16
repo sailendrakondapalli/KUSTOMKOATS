@@ -1,0 +1,64 @@
+╔═══════════════════════════════════════════════════════════════════════════╗
+║               🚨 PAYMENT FIX - CORRECTED VERSION (NO ERRORS)              ║
+╚═══════════════════════════════════════════════════════════════════════════╝
+
+The error was: "column updated_at does not exist"
+✅ FIXED! The corrected files are ready.
+
+═══════════════════════════════════════════════════════════════════════════
+
+STEP 1: Fix Database (Run in Supabase)
+---------------------------------------
+1. Open: https://supabase.com/dashboard
+2. Go to: Your Project → SQL Editor → New Query
+3. Open file: RUN_THIS_IN_SUPABASE_STEP1.sql
+4. Copy ENTIRE contents
+5. Paste in Supabase SQL Editor
+6. Click "Run"
+7. Should see: "Success. No rows returned" ✅
+
+═══════════════════════════════════════════════════════════════════════════
+
+STEP 2: Recover Stuck Orders (Run in Supabase)
+-----------------------------------------------
+1. In Supabase SQL Editor (same place)
+2. Open file: RUN_THIS_IN_SUPABASE_STEP2.sql
+3. Copy ENTIRE contents
+4. Paste and click "Run"
+5. Should see: List of stuck orders + recovery results ✅
+
+═══════════════════════════════════════════════════════════════════════════
+
+STEP 3: Test Payment
+--------------------
+✅ Backend is running: localhost:3001
+✅ Frontend is running: localhost:5173
+
+1. Go to: http://localhost:5173
+2. Add product to cart
+3. Checkout with ₹1 payment
+4. Complete Razorpay payment
+5. Should work now! ✅
+
+═══════════════════════════════════════════════════════════════════════════
+
+FILES TO USE:
+-------------
+✅ RUN_THIS_IN_SUPABASE_STEP1.sql  ← Run in Supabase (Step 1)
+✅ RUN_THIS_IN_SUPABASE_STEP2.sql  ← Run in Supabase (Step 2)
+
+WHAT WAS FIXED:
+---------------
+❌ OLD: Had "updated_at = NOW()" (column doesn't exist)
+✅ NEW: Removed updated_at references
+
+═══════════════════════════════════════════════════════════════════════════
+
+START NOW:
+----------
+1. Open Supabase Dashboard
+2. Run RUN_THIS_IN_SUPABASE_STEP1.sql
+3. Run RUN_THIS_IN_SUPABASE_STEP2.sql
+4. Test on localhost:5173
+
+Your stuck orders will be recovered! 💰✅

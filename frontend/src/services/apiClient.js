@@ -404,6 +404,19 @@ export const subcategoriesAPI = {
     apiCall(`/subcategories/${subcategoryId}/banners/${bannerId}`, { method: 'DELETE' }),
 };
 
+// Payment API
+export const paymentAPI = {
+  verifyRazorpay: (paymentData) => apiCall('/payment/verify-razorpay', {
+    method: 'POST',
+    body: JSON.stringify(paymentData),
+  }),
+  
+  createRazorpayOrder: (orderData) => apiCall('/payment/create-razorpay-order', {
+    method: 'POST',
+    body: JSON.stringify(orderData),
+  }),
+};
+
 // Export default client
 export default {
   products: productsAPI,
@@ -425,4 +438,5 @@ export default {
   packages: packagesAPI,
   categories: categoriesAPI,
   subcategories: subcategoriesAPI,
+  payment: paymentAPI,
 };
