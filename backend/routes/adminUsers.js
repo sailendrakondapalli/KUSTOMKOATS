@@ -102,6 +102,22 @@ router.patch('/:id/role', async (req, res) => {
       if (insertError) throw insertError;
     }
 
+    // ✅ SYNC: Also update profiles table to ensure consistency
+    const { error: profileUpdateError } = await supabase
+      .from('profiles')
+      .upsert({ 
+        id, 
+        role,
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'id' });
+
+    if (profileUpdateError) {
+      console.warn('[adminUsers PATCH] Warning: Failed to sync role to profiles table:', profileUpdateError);
+      // Don't fail the request - users table is the source of truth
+    } else {
+      console.log('[adminUsers PATCH] ✅ Role synced to profiles table');
+    }
+
     res.json({ success: true, message: `User role updated to "${role}"` });
   } catch (err) {
     console.error('PATCH /admin/users/:id/role error:', err);

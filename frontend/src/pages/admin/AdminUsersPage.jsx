@@ -58,8 +58,11 @@ export default function AdminUsersPage() {
         method: 'PATCH',
         body: JSON.stringify({ role: newRole }),
       })
-      toast.success(`${user.email} is now ${newRole === 'admin' ? 'an admin' : 'a regular user'}`)
+      toast.success(`${user.email} is now ${newRole === 'admin' ? 'an admin' : 'a regular user'}. The user may need to refresh their browser.`)
       setUsers(list => list.map(u => u.id === user.id ? { ...u, role: newRole } : u))
+      
+      // Reload the full user list to ensure sync
+      await load()
     } catch (err) {
       toast.error(err.message || 'Failed to update role')
     } finally {

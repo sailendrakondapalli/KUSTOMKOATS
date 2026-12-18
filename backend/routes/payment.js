@@ -29,6 +29,17 @@ router.post('/verify-razorpay', async (req, res) => {
       });
     }
 
+    // Check if RAZORPAY_KEY_SECRET is loaded
+    if (!process.env.RAZORPAY_KEY_SECRET) {
+      console.error('❌ CRITICAL: RAZORPAY_KEY_SECRET is not set in environment');
+      return res.status(500).json({
+        success: false,
+        error: 'Server configuration error: Payment verification key not configured',
+      });
+    }
+
+    console.log('✅ RAZORPAY_KEY_SECRET is loaded');
+
     // Verify signature
     const text = `${razorpay_order_id}|${razorpay_payment_id}`;
     const generatedSignature = crypto
