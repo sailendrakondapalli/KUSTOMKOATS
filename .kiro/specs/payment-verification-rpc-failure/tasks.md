@@ -1,0 +1,170 @@
+# Implementation Plan
+
+- [x] 1. Write bug condition exploration test
+  - **Property 1: Bug Condition** - RPC Update Failure with Valid Parameters
+  - **CRITICAL**: This test MUST FAIL on unfixed code - failure confirms the bug exists
+  - **DO NOT attempt to fix the test or the code when it fails**
+  - **NOTE**: This test encodes the expected behavior - it will validate the fix when it passes after implementation
+  - **GOAL**: Surface counterexamples that demonstrate the RPC function fails with valid inputs
+  - **Scoped PBT Approach**: Test the concrete failing case - calling `update_order_payment_status` with valid parameters from a successful Razorpay payment
+  - Write a test that:
+    - Creates a test order in "pending" status with payment_status "pending"
+    - Simulates a successful Razorpay payment (signature verified)
+    - Calls `supabase.rpc('update_order_payment_status', {p_order_id, p_payment_status: 'paid', p_order_status: 'confirmed', p_razorpay_payment_id, p_razorpay_order_id, p_razorpay_signature})`
+    - Asserts that the RPC call succeeds (returns non-null result)
+    - Asserts that order_status is updated to "confirmed"
+    - Asserts that payment_status is updated to "paid"
+    - Asserts that Razorpay details are stored correctly
+  - Run test on UNFIXED code (before applying SQL fix)
+  - **EXPECTED OUTCOME**: Test FAILS (this is correct - it proves the bug exists)
+  - Document counterexamples found:
+    - Exact error message returned by RPC (e.g., "Failed to update order", "permission denied", NULL return)
+    - Check Supabase SQL editor to examine current function definition
+    - Review PostgreSQL logs for detailed error messages
+    - Verify root cause hypothesis (missing SECURITY DEFINER, missing search_path, insufficient GRANT, RLS policy conflict)
+  - Mark task complete when test is written, run, and failure is documented
+  - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
+
+- [x] 2. Write preservation property tests (BEFORE implementing fix)
+  - **Property 2: Preservation** - Existing Error Handling Unchanged
+  - **IMPORTANT**: Follow observation-first methodology
+  - Observe behavior on UNFIXED code for non-buggy inputs (error cases that should continue working):
+    - Invalid signature verification → returns 400 "Invalid payment signature"
+    - Missing payment parameters → returns 400 "Missing required payment parameters"
+    - Missing RAZORPAY_KEY_SECRET → returns 500 "Server configuration error"
+    - Non-existent order ID → returns 404 "Order not found" or appropriate error
+    - Create Razorpay order flow → works successfully
+  - Write property-based tests capturing observed error handling patterns:
+    - **Test 1: Invalid Signature Preservation**: Generate random invalid signatures, verify all return 400 error with "Invalid payment signature"
+    - **Test 2: Missing Parameters Preservation**: Generate test cases with missing razorpay_order_id, razorpay_payment_id, razorpay_signature, or order_id - verify all return 400 "Missing required payment parameters"
+    - **Test 3: Missing Config Preservation**: Mock missing RAZORPAY_KEY_SECRET env var, verify returns 500 "Server configuration error"
+    - **Test 4: Non-Existent Order Preservation**: Generate random non-existent UUIDs, verify appropriate error handling (404 or RPC exception)
+    - **Test 5: Create Order Flow Preservation**: Call `/api/payment/create-razorpay-order` with valid cart data, verify Razorpay order is created successfully
+  - Property-based testing generates many test cases for stronger guarantees that error handling is preserved
+  - Run tests on UNFIXED code
+  - **EXPECTED OUTCOME**: Tests PASS (this confirms baseline error handling to preserve)
+  - Mark task complete when tests are written, run, and passing on unfixed code
+  - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
+
+- [ ] 3. Fix for Payment Verification RPC Failure
+
+  - [ ] 3.1 Examine current RPC function definition
+    - Open Supabase SQL Editor
+    - Execute `SELECT pg_get_functiondef('update_order_payment_status'::regproc);` to get current function definition
+    - Document current implementation: check for SECURITY DEFINER, search_path, GRANT statements
+    - Review existing RLS policies on orders table: `SELECT * FROM pg_policies WHERE tablename = 'orders';`
+    - Review function permissions: `SELECT * FROM information_schema.routine_privileges WHERE routine_name = 'update_order_payment_status';`
+    - _Bug_Condition: isBugCondition(input) where RPC is called with valid parameters but fails to update_
+    - _Expected_Behavior: RPC should successfully update order and return JSONB result_
+    - _Requirements: 1.1_
+
+  - [x] 3.2 Apply the SQL fix to update_order_payment_status function
+    - Create a new migration file or execute SQL directly in Supabase
+    - Drop existing function: `DROP FUNCTION IF EXISTS update_order_payment_status(UUID, TEXT, TEXT, TEXT, TEXT, TEXT);`
+    - Create improved function with SECURITY DEFINER to bypass RLS policies
+    - Set `search_path = public` to ensure function finds orders table
+    - Add explicit error handling: check if order exists before UPDATE, raise exception if not found
+    - Use `UPDATE public.orders` to target base table directly (not views)
+    - Build response JSONB from `public.orders` after successful update
+    - Add GRANT EXECUTE statements for authenticated, anon, and service_role
+    - Add function comment describing its purpose
+    - Use the implementation code from design.md "Fix Implementation" section
+    - _Bug_Condition: Function must bypass RLS and have proper permissions_
+    - _Expected_Behavior: Function should update orders table with owner's privileges_
+    - _Preservation: Does not modify any other functions or error handling logic_
+    - _Requirements: 2.1, 2.2, 2.3_
+
+  - [x] 3.3 Deploy SQL fix to production
+    - If using migrations: run migration on Supabase production database
+    - If manual: execute SQL in Supabase SQL Editor on production project
+    - Verify function was created successfully: check for no SQL errors
+    - Verify GRANT statements applied: `SELECT * FROM information_schema.routine_privileges WHERE routine_name = 'update_order_payment_status';`
+    - Verify function has SECURITY DEFINER: `SELECT prosecdef FROM pg_proc WHERE proname = 'update_order_payment_status';` (should return true)
+    - Restart backend server on Render if necessary (may not be needed for database-only changes)
+    - _Expected_Behavior: Function deployed with correct attributes and permissions_
+    - _Requirements: 2.1_
+
+  - [-] 3.4 Verify bug condition exploration test now passes
+    - **Property 1: Expected Behavior** - RPC Successfully Updates Order
+    - **IMPORTANT**: Re-run the SAME test from task 1 - do NOT write a new test
+    - The test from task 1 encodes the expected behavior (successful RPC update)
+    - When this test passes, it confirms the expected behavior is satisfied
+    - Run bug condition exploration test from step 1 against FIXED code
+    - **EXPECTED OUTCOME**: Test PASSES (confirms bug is fixed)
+    - Verify assertions:
+      - RPC returns non-null JSONB result
+      - order_status = "confirmed"
+      - payment_status = "paid"
+      - razorpay_payment_id, razorpay_order_id, razorpay_signature are stored correctly
+    - If test still fails: re-examine root cause hypothesis and iterate on fix
+    - _Requirements: 2.1, 2.2, 2.3, 2.5_
+
+  - [-] 3.5 Verify preservation tests still pass
+    - **Property 2: Preservation** - Error Handling Unchanged
+    - **IMPORTANT**: Re-run the SAME tests from task 2 - do NOT write new tests
+    - Run preservation property tests from step 2 against FIXED code
+    - **EXPECTED OUTCOME**: Tests PASS (confirms no regressions)
+    - Confirm all error handling paths still work:
+      - Invalid signature → 400 error
+      - Missing parameters → 400 error
+      - Missing config → 500 error
+      - Non-existent order → 404 error or exception
+      - Create Razorpay order → succeeds
+    - If any preservation test fails: fix has introduced a regression, must be corrected
+    - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5_
+
+  - [-] 3.6 Verify email notifications are triggered
+    - After successful RPC call, check email_queue table for new entries
+    - Should contain 3 email entries: customer confirmation, business notification, admin notification
+    - Execute: `SELECT * FROM email_queue WHERE order_id = 'test-order-id' ORDER BY created_at DESC;`
+    - Verify email statuses are "pending" or "sent"
+    - If email processor is running, verify emails are delivered successfully
+    - _Expected_Behavior: Email triggers should work automatically after order update_
+    - _Requirements: 2.5_
+
+- [ ] 4. Manual integration testing on production
+
+  - [~] 4.1 Complete test payment through frontend
+    - Open production site in browser
+    - Add item to cart and proceed to checkout
+    - Complete ₹1 test payment using Razorpay test mode (or real payment if necessary)
+    - Observe that payment is debited successfully
+    - Verify that "Payment verification failed" error does NOT appear
+    - Verify success message is shown confirming order placement
+    - _Expected_Behavior: Full payment flow succeeds from frontend to backend to database_
+    - _Requirements: 2.4_
+
+  - [~] 4.2 Verify order status in database
+    - Open Supabase Table Editor
+    - Find the test order by order ID or timestamp
+    - Verify order_status = "confirmed" (not "pending")
+    - Verify payment_status = "paid" (not "pending")
+    - Verify razorpay_payment_id, razorpay_order_id, razorpay_signature are populated
+    - _Expected_Behavior: Database reflects successful payment confirmation_
+    - _Requirements: 2.2, 2.3_
+
+  - [~] 4.3 Check backend logs for success confirmation
+    - Open Render backend service logs
+    - Search for log message related to the test payment
+    - Verify log shows "✅ Order updated successfully" or similar success message
+    - Verify no error messages related to RPC failure
+    - _Expected_Behavior: Backend logs confirm RPC success_
+    - _Requirements: 2.1_
+
+  - [~] 4.4 Verify email notifications were sent
+    - Check email_queue table for the test order
+    - Verify 3 email entries exist (customer, business, admin)
+    - Check customer email inbox for order confirmation email
+    - Check business email for new order notification
+    - If emails not received: check email processor logs, Brevo dashboard for delivery status
+    - _Expected_Behavior: All email notifications are queued and delivered_
+    - _Requirements: 2.5_
+
+- [~] 5. Checkpoint - Ensure all tests pass
+  - Re-run bug condition exploration test - should PASS
+  - Re-run all preservation tests - should PASS
+  - Confirm manual integration test succeeded on production
+  - Confirm order is in "confirmed" status in database
+  - Confirm customer received order confirmation email
+  - If any issues arise, ask the user for clarification and iterate on the fix
+  - Document the fix in project notes (which migrations were applied, what changes were made)
