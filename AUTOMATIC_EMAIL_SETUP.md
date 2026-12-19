@@ -11,7 +11,7 @@ Make the website automatically send order confirmation emails to:
 ### 1. Production Backend is Running
 - URL: `https://kustomkoats-backend.onrender.com/health`
 - Status: ✅ Running and healthy
-- Email queue processor: ✅ Automatically starts with server
+- Email queue processor: ⚠️ **NEEDS VERIFICATION** (see production checklist below)
 - Processing interval: Every 60 seconds
 
 ### 2. Email Queue Processor
@@ -22,10 +22,34 @@ Make the website automatically send order confirmation emails to:
 
 ### 3. SMTP Configuration
 - Using Hostinger SMTP (orders@kustomkoats.in)
-- Already configured in production backend `.env` file
-- Verified and working (manual tests successful)
+- Already configured in local backend `.env` file
+- ⚠️ **MUST BE ADDED TO RENDER** (see Step 0 below)
 
 ## 🔧 What Needs to Be Done
+
+### Step 0: **CRITICAL** - Add SMTP Environment Variables to Render
+
+**THIS IS THE MOST IMPORTANT STEP!**
+
+The backend email processor exists and auto-starts, but it **needs SMTP credentials** to send emails. These must be added to Render.com:
+
+1. Go to https://dashboard.render.com
+2. Select your backend service (kustomkoats-backend)
+3. Click "Environment" tab
+4. Add these environment variables:
+   ```
+   SMTP_HOST=smtp.hostinger.com
+   SMTP_PORT=465
+   SMTP_USER=orders@kustomkoats.in
+   SMTP_PASS=Orders1010@.com
+   RECEIVER_EMAIL=orders@kustomkoats.in
+   ADMIN_EMAIL=sailendrakondapalli@gmail.com
+   ```
+5. Click "Save Changes"
+6. Render will automatically redeploy (wait 2-3 minutes)
+7. Check Render logs for: `🚀 Starting email queue processor...` and `✅ Email queue processor started`
+
+**📋 For complete production deployment guide, see:** `EMAIL_PROCESSOR_PRODUCTION_CHECKLIST.md`
 
 ### Step 1: Update Migration044 in Supabase
 

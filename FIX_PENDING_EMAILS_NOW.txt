@@ -1,0 +1,97 @@
+================================================================================
+✅ FIX PENDING EMAILS - RUN THESE 2 FILES
+================================================================================
+
+PROBLEM: Emails stuck with status = "pending" (trigger not firing)
+
+WHY: 
+1. The trigger only fires on NEW inserts (AFTER INSERT)
+2. Existing "pending" emails won't trigger automatically
+3. Missing subject/html_content fields
+
+SOLUTION: Run these 2 SQL files in order
+
+================================================================================
+STEP 1: ADD MISSING FIELDS (1 minute)
+================================================================================
+
+1. Go to: https://supabase.com/dashboard/project/gozoxlueuwnyujvvafdl/sql/new
+
+2. Open file: ADD_MISSING_EMAIL_FIELDS.sql
+
+3. Copy ALL the SQL
+
+4. Paste and click "Run"
+
+5. Verify you see:
+   - has_subject: 1
+   - has_html_content: 1
+   - Pending emails have both fields populated
+
+================================================================================
+STEP 2: TRIGGER PENDING EMAILS (1 minute)
+================================================================================
+
+1. Same SQL Editor (keep it open)
+
+2. Open file: TRIGGER_PENDING_EMAILS_NOW.sql
+
+3. Copy ALL the SQL
+
+4. Paste and click "Run"
+
+5. This will:
+   - Save pending emails to temp table
+   - Delete them
+   - Re-insert them (fires the trigger!)
+   - Show you the results
+
+================================================================================
+VERIFY IT WORKED
+================================================================================
+
+After Step 2, you should see in the results:
+
+✅ status = 'sent' or 'processing' (not "pending" anymore)
+✅ sent_at = recent timestamp
+✅ last_error = NULL
+
+If you still see "pending":
+- Check last_error column for the reason
+- Edge Function might not be deployed
+- SMTP secrets might be missing
+
+================================================================================
+ALTERNATIVE: TEST WITH NEW EMAIL
+================================================================================
+
+If the above doesn't work, the easiest way is to test with a NEW payment.
+
+The trigger works fine for NEW emails - the issue is only with old pending ones.
+
+When a customer completes a new payment, the 3 emails will be sent instantly!
+
+================================================================================
+WHY THIS HAPPENED:
+================================================================================
+
+The database trigger fires on "AFTER INSERT" which means:
+- ✅ NEW rows inserted → trigger fires
+- ❌ EXISTING rows with status='pending' → trigger doesn't fire
+
+That's why we need to delete and re-insert to force the trigger.
+
+================================================================================
+✅ AFTER THIS FIX:
+================================================================================
+
+Future emails (new payments) will:
+- Be inserted with status='pending'
+- Trigger fires immediately
+- Edge Function sends email
+- Status updated to 'sent' in < 5 seconds
+- All automatic!
+
+================================================================================
+🎯 ACTION: Run ADD_MISSING_EMAIL_FIELDS.sql then TRIGGER_PENDING_EMAILS_NOW.sql
+================================================================================

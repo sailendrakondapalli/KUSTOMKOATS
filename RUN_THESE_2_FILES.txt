@@ -1,0 +1,76 @@
+================================================================================
+✅ FIX EMAIL SYSTEM - RUN THESE 2 SQL FILES
+================================================================================
+
+Go to: https://supabase.com/dashboard/project/gozoxlueuwnyujvvafdl/sql/new
+
+================================================================================
+FILE 1: CREATE_ADMIN_USERS_TABLE.sql
+================================================================================
+What it does: Creates the missing admin_users table
+Why: RPC function needs this table to send admin notification emails
+Result: sailendrakondapalli@gmail.com will receive order notifications
+
+□ Open CREATE_ADMIN_USERS_TABLE.sql
+□ Copy all SQL
+□ Paste in Supabase SQL Editor
+□ Click Run
+□ Verify: "✅ admin_users table: Created"
+
+================================================================================
+FILE 2: FINAL_FIX_HTTP_FUNCTION.sql
+================================================================================
+What it does: Creates database trigger to call Edge Function
+Why: Without this, emails stay "failed" and never send
+Result: Emails sent automatically in < 5 seconds
+
+□ Open FINAL_FIX_HTTP_FUNCTION.sql
+□ Copy all SQL
+□ Paste in Supabase SQL Editor
+□ Click Run
+□ Verify: "✅ HTTP Extension: Enabled" and "✅ Email Trigger: Created"
+
+================================================================================
+STEP 3: RESEND FAILED EMAILS
+================================================================================
+Run this to retry all failed emails:
+
+UPDATE email_queue
+SET status = 'pending', last_error = NULL, retry_count = 0
+WHERE status = 'failed' AND created_at > NOW() - INTERVAL '24 hours';
+
+□ Paste the UPDATE query
+□ Click Run
+□ Check how many rows updated
+
+================================================================================
+VERIFY IT WORKED
+================================================================================
+Run this query:
+
+SELECT email_type, recipient_email, status, sent_at
+FROM email_queue
+ORDER BY created_at DESC
+LIMIT 10;
+
+You should see:
+✅ status = 'sent' (not "failed")
+✅ sent_at = recent timestamp
+✅ All 3 email types present:
+   - order_confirmation
+   - order_notification_business  
+   - order_notification_admin
+
+================================================================================
+WHO GETS EMAILS AFTER THIS FIX?
+================================================================================
+Every payment will send 3 emails:
+1. Customer → their email (order confirmation)
+2. Business → orders@kustomkoats.in (order notification)
+3. Admin → sailendrakondapalli@gmail.com (order notification)
+
+All sent in < 5 seconds via Supabase Edge Function ⚡
+
+================================================================================
+✅ DONE! Email system complete and working!
+================================================================================

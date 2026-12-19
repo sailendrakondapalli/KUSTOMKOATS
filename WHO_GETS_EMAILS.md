@@ -1,50 +1,191 @@
-# 📧 Who Will Receive Emails?
+# 📧 Who Gets Emails After Payment?
 
-## ✅ For Every Successful Payment:
+## Overview
 
-### 1. 👤 THE CUSTOMER
-- **Email:** The email used during checkout
-  - Guest checkout → `guest_email` from order
-  - Logged-in user → email from `auth.users` table
-- **Subject:** "Order Confirmed #12345 — KUSTOM KOATS"
-- **Content:** Order confirmation with order number and total
+When a customer completes payment, **3 emails** are automatically sent:
 
 ---
 
-### 2. 🏢 BUSINESS EMAIL
-- **Email:** `orders@kustomkoats.in`
-- **Subject:** "New Order #12345 — ₹999"
-- **Content:** New order notification with customer details
+## 1️⃣ **Customer Email** (Order Confirmation)
+
+**Recipient:** The customer who placed the order
+
+**Email Address:** Customer's email from their account  
+(The email they used to register/login)
+
+**Email Type:** `order_confirmation`
+
+**Purpose:** Confirms their order was received and payment successful
+
+**Content:** Order details, items purchased, total amount, order number
 
 ---
 
-### 3. 👨‍💼 ADMIN EMAIL
-- **Email:** `sailendrakondapalli@gmail.com`
-- **Subject:** "New Order #12345 — ₹999"  
-- **Content:** Admin notification with order details
+## 2️⃣ **Business Email** (Order Notification)
+
+**Recipient:** Your business email
+
+**Email Address:** `orders@kustomkoats.in`
+
+**Email Type:** `order_notification_business`
+
+**Purpose:** Notifies your business that a new paid order was placed
+
+**Content:** 
+- Order ID
+- Customer email
+- Customer name
+- Total amount
+- Order details
 
 ---
 
-## 📊 Total Emails Per Order
+## 3️⃣ **Admin Email(s)** (Order Notification)
 
-**1 successful payment = 3 emails:**
-1. ✅ Customer
-2. ✅ orders@kustomkoats.in
-3. ✅ sailendrakondapalli@gmail.com
+**Recipient:** All users with admin role
+
+**Email Address:** Emails of all users in `admin_users` table with `role = 'admin'`
+
+**Email Type:** `order_notification_admin`
+
+**Purpose:** Notifies admins about new paid orders
+
+**Content:**
+- Order ID
+- Customer details
+- Total amount
+- Admin can take action
 
 ---
 
-## 🚀 Next Step
+## Email Sending Details
 
-**Run this file in Supabase SQL Editor:**
-👉 **`RESTORE_EMAILS_FIXED.sql`**
+### SMTP Configuration
 
-This will activate automatic emails for all future orders!
+**From Address:** `orders@kustomkoats.in` (via your Hostinger SMTP)
+
+**SMTP Server:** `smtp.hostinger.com:465`
+
+**All emails sent from:** `KUSTOM KOATS <orders@kustomkoats.in>`
+
+### Timing
+
+- Emails are queued **immediately** when payment status changes to 'paid'
+- Supabase Edge Function sends them in **< 5 seconds**
+- All 3 emails sent in parallel (almost simultaneously)
 
 ---
 
-## 📝 Note
+## Example Flow
 
-Your database doesn't have an `admin_users` table, so the system will send to the admin email from your `.env` file (sailendrakondapalli@gmail.com).
+```
+Customer "John Doe" (john@example.com) completes payment for Order #123
+                               ↓
+        3 emails are queued in email_queue table
+                               ↓
+            ┌──────────────────┼──────────────────┐
+            ↓                  ↓                  ↓
+     Email 1 to:          Email 2 to:        Email 3 to:
+  john@example.com    orders@kustomkoats.in  admin@example.com
+  (Customer)          (Business)              (Admin)
+```
 
-If you want to add more admin emails in the future, just edit the trigger function to include additional email addresses.
+---
+
+## Check Who Will Receive Emails
+
+### Check Business Email:
+
+The business email is **hardcoded** as `orders@kustomkoats.in` in the RPC function.
+
+### Check Admin Emails:
+
+Run this query to see which admin users will receive emails:
+
+```sql
+SELECT 
+  u.email,
+  au.role,
+  'Will receive admin notification emails' as status
+FROM admin_users au
+JOIN auth.users u ON au.user_id = u.id
+WHERE au.role = 'admin';
+```
+
+### Check Recent Emails Sent:
+
+```sql
+SELECT 
+  email_type,
+  recipient_email,
+  recipient_name,
+  status,
+  created_at
+FROM email_queue
+WHERE metadata->>'order_id' = 'your-order-id-here'
+ORDER BY created_at DESC;
+```
+
+---
+
+## Modify Email Recipients
+
+### Change Business Email:
+
+You need to modify the RPC function `update_order_payment_status`.
+
+Find this line:
+```sql
+'orders@kustomkoats.in',
+```
+
+Change to your desired business email address.
+
+### Add/Remove Admin Email Recipients:
+
+Add or remove users from the `admin_users` table:
+
+**Add an admin:**
+```sql
+INSERT INTO admin_users (user_id, role)
+VALUES ('user-uuid-here', 'admin');
+```
+
+**Remove an admin:**
+```sql
+DELETE FROM admin_users
+WHERE user_id = 'user-uuid-here';
+```
+
+---
+
+## Summary Table
+
+| Email # | Recipient Type | Email Address | Email Type | Priority |
+|---------|---------------|---------------|------------|----------|
+| 1 | Customer | Customer's registered email | `order_confirmation` | High (1) |
+| 2 | Business | `orders@kustomkoats.in` | `order_notification_business` | High (1) |
+| 3 | Admin(s) | All admin users' emails | `order_notification_admin` | High (1) |
+
+---
+
+## Important Notes
+
+1. **Customer email** comes from their `auth.users` account
+2. **Business email** is hardcoded in the RPC function
+3. **Admin emails** come from `admin_users` table (users with `role = 'admin'`)
+4. All emails have **high priority** (1) so they're sent first
+5. All emails sent via your **Hostinger SMTP** (`orders@kustomkoats.in`)
+6. Edge Function sends all 3 emails in **< 5 seconds**
+
+---
+
+## Need to Change Recipients?
+
+**For business email:** Modify the RPC function (requires SQL migration)  
+**For admin emails:** Add/remove from `admin_users` table (simple SQL query)  
+**For customer email:** Automatic - uses customer's account email
+
+---
+
+**Last Updated:** 2024-12-20
