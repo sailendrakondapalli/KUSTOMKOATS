@@ -1,0 +1,51 @@
+🚨 IMPORTANT: Set up Resend API Key
+
+The email function has been updated to use Resend API (more reliable than SMTP).
+
+You need to set the RESEND_API_KEY secret:
+
+STEP 1: Get your Resend API Key
+-------------------------------
+1. Go to: https://resend.com/api-keys
+2. If you don't have an account, sign up (FREE - 100 emails/day)
+3. Create a new API key
+4. Copy the key (starts with "re_...")
+
+STEP 2: Set the secret in Supabase
+-----------------------------------
+Run this command in PowerShell:
+
+cd C:\Users\saile\Desktop\huhu\KUSTOMKOATS
+supabase secrets set RESEND_API_KEY=re_YOUR_KEY_HERE
+
+(Replace re_YOUR_KEY_HERE with your actual Resend API key)
+
+STEP 3: Run the SQL to retry failed emails
+-------------------------------------------
+1. Open Supabase Dashboard → SQL Editor
+2. Run the file: RETRY_FAILED_EMAILS_NOW.sql
+3. This will reset all failed emails to retry sending
+
+STEP 4: Verify emails are sending
+----------------------------------
+After a few minutes, run this in SQL Editor:
+
+SELECT 
+    recipient_email,
+    subject,
+    status,
+    sent_at,
+    last_error
+FROM email_queue
+ORDER BY created_at DESC
+LIMIT 10;
+
+✅ What was fixed:
+- Switched from Hostinger SMTP to Resend API
+- Resend is more reliable and doesn't timeout
+- Edge Function is already deployed
+- Just needs the API key set
+
+📧 Once RESEND_API_KEY is set:
+- All new orders will send emails automatically
+- Run RETRY_FAILED_EMAILS_NOW.sql to resend old failed emails

@@ -1,0 +1,88 @@
+================================================================
+           🚨 START HERE - FIX PAYMENT ISSUE NOW 🚨
+================================================================
+
+SITUATION:
+- Edge Function: ✅ DEPLOYED
+- Razorpay Secret: ✅ CONFIGURED
+- RPC Function: ❌ BROKEN (doesn't handle guest orders)
+- Stuck Orders: ⚠️ 9 ORDERS PENDING (money debited!)
+
+================================================================
+
+📋 WHAT TO DO (2 STEPS - 5 MINUTES):
+
+STEP 1: Fix RPC Function
+------------------------
+1. Open: https://supabase.com/dashboard/project/gozoxlueuwnyujvvafdl
+2. Click: "SQL Editor" (left sidebar)
+3. Open file: "QUICK_FIX_RUN_THIS_NOW.sql"
+4. Copy ALL the SQL
+5. Paste in SQL Editor
+6. Click: RUN
+7. See: "✅ RPC FUNCTION FIXED - Now handles guest orders!"
+
+STEP 2: Fix All 9 Stuck Orders
+-------------------------------
+1. Still in SQL Editor
+2. Open file: "FIX_ALL_9_STUCK_ORDERS.sql"
+3. Copy ALL the SQL
+4. Paste in SQL Editor
+5. Click: RUN
+6. See: "🎉 Fixed 9 out of 9 orders!"
+
+================================================================
+
+🧪 STEP 3: Test New Payment
+---------------------------
+1. Go to: https://www.kustomkoats.in
+2. Add ₹1 test item
+3. Checkout as GUEST (don't login)
+4. Complete payment
+5. Should work! ✅
+
+================================================================
+
+📂 FILES YOU NEED:
+-----------------
+1. QUICK_FIX_RUN_THIS_NOW.sql  ← Run this FIRST
+2. FIX_ALL_9_STUCK_ORDERS.sql  ← Run this SECOND
+
+📖 GUIDE:
+---------
+URGENT_RUN_THESE_2_FILES.md ← Full instructions with screenshots
+
+================================================================
+
+⏰ TIME: 5 minutes
+🎯 RESULT: 9 orders fixed + future payments work!
+
+================================================================
+
+🆘 NEED HELP?
+------------
+If anything fails, tell me:
+1. Which step you're on (1 or 2)
+2. The exact error message you see
+3. Whether it's a SQL error or website error
+
+I'll help you fix it immediately!
+
+================================================================
+
+✅ AFTER YOU'RE DONE:
+-------------------
+- 9 stuck orders will be "paid" and "confirmed"
+- 27 emails will be queued (3 per order)
+- Future payments will work automatically
+- Customers can checkout as guest
+- No more "Payment verification failed" errors!
+
+================================================================
+
+🚀 LET'S FIX THIS NOW!
+
+Open: URGENT_RUN_THESE_2_FILES.md (detailed guide)
+Or: Run QUICK_FIX_RUN_THIS_NOW.sql directly (Step 1)
+
+================================================================

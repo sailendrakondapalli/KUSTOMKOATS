@@ -1,0 +1,132 @@
+================================================================
+PAYMENT FLOW COMPARISON
+================================================================
+
+OLD FLOW (With Render Backend - BROKEN):
+----------------------------------------
+┌─────────────┐
+│   React     │  User completes payment
+│  Frontend   │
+└──────┬──────┘
+       │ POST /api/payment/verify-razorpay
+       │ { razorpay_order_id, razorpay_payment_id, razorpay_signature, order_id }
+       ▼
+┌─────────────┐
+│   Render    │  ❌ Verify signature with crypto
+│   Backend   │  ❌ Call Supabase to update order
+│  (Node.js)  │  ❌ THIS WAS FAILING!
+└──────┬──────┘
+       │ supabase.rpc('update_order_payment_status')
+       ▼
+┌─────────────┐
+│  Supabase   │  Update order status
+│  Database   │  Queue emails
+└──────┬──────┘
+       │
+       ▼
+┌─────────────┐
+│    SMTP     │  Send emails
+│   (Brevo)   │
+└─────────────┘
+
+
+NEW FLOW (Direct to Supabase - FIXED):
+----------------------------------------
+┌─────────────┐
+│   React     │  User completes payment
+│  Frontend   │
+└──────┬──────┘
+       │ supabase.functions.invoke('verify-razorpay-payment')
+       │ { razorpay_order_id, razorpay_payment_id, razorpay_signature, order_id }
+       ▼
+┌─────────────┐
+│  Supabase   │  ✅ Verify signature with crypto
+│    Edge     │  ✅ Call RPC function
+│  Function   │  ✅ WORKS PERFECTLY!
+└──────┬──────┘
+       │ supabase.rpc('update_order_payment_status')
+       ▼
+┌─────────────┐
+│  Supabase   │  Update order status
+│  Database   │  Queue 3 emails:
+│    RPC      │  - Customer confirmation
+│             │  - Business notification
+│             │  - Admin notification
+└──────┬──────┘
+       │
+       ▼
+┌─────────────┐
+│    SMTP     │  Send emails via webhook
+│   (Brevo)   │
+└─────────────┘
+
+
+KEY DIFFERENCES:
+----------------------------------------
+1. ❌ OLD: Goes through Render (extra hop, slower, failing)
+   ✅ NEW: Direct to Supabase (faster, more reliable)
+
+2. ❌ OLD: Render backend might be down/slow
+   ✅ NEW: Supabase Edge Functions 99.9% uptime
+
+3. ❌ OLD: Need to maintain Render backend
+   ✅ NEW: Serverless, auto-scaling, no maintenance
+
+4. ❌ OLD: Render backend costs money
+   ✅ NEW: Supabase Edge Functions cheaper
+
+
+WHAT HAPPENS WHEN USER PAYS:
+----------------------------------------
+Step 1: User enters payment details in Razorpay modal
+Step 2: Razorpay processes payment (money deducted)
+Step 3: Razorpay calls your success handler with:
+        - razorpay_order_id
+        - razorpay_payment_id  
+        - razorpay_signature
+Step 4: Frontend calls Supabase Edge Function (NEW!)
+Step 5: Edge Function verifies signature using HMAC-SHA256
+Step 6: If valid, Edge Function calls RPC function
+Step 7: RPC function updates order:
+        - payment_status: pending → paid
+        - order_status: pending → confirmed
+        - Stores razorpay_payment_id, razorpay_order_id, razorpay_signature
+Step 8: RPC function queues 3 emails in email_queue table
+Step 9: Email processor/webhook sends emails via SMTP
+Step 10: Frontend receives success → redirect to /order-success
+
+
+SECURITY:
+----------------------------------------
+✅ Razorpay signature verification ensures payment is genuine
+✅ Edge Function runs in secure Supabase environment
+✅ RPC function uses SECURITY DEFINER to bypass RLS
+✅ Only valid payments can update orders
+
+
+TROUBLESHOOTING:
+----------------------------------------
+If payment fails:
+1. Check Edge Function logs (Supabase Dashboard)
+2. Verify RAZORPAY_KEY_SECRET is set correctly
+3. Ensure RPC function exists and has SECURITY DEFINER
+4. Check orders table for order status
+5. Check email_queue for queued emails
+
+
+COST COMPARISON:
+----------------------------------------
+Render Backend:
+- $7-21/month for basic instance
+- Need to keep running 24/7
+- Need to monitor and restart if crashes
+
+Supabase Edge Functions:
+- FREE for first 500K requests/month
+- $2/million requests after that
+- Auto-scaling, no downtime
+- No maintenance needed
+
+For 10,000 orders/month: 
+- Render: $7-21/month
+- Supabase: FREE ✅

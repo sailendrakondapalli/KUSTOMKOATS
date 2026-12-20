@@ -1,0 +1,82 @@
+================================================================
+COPY-PASTE THESE COMMANDS TO FIX PAYMENT
+================================================================
+
+STEP 1: Navigate to project folder
+----------------------------------
+cd c:\Users\saile\Desktop\huhu\KUSTOMKOATS
+
+
+STEP 2: Install Supabase CLI (if not installed)
+----------------------------------
+npm install -g supabase
+
+
+STEP 3: Login to Supabase
+----------------------------------
+supabase login
+
+
+STEP 4: Link to your project
+----------------------------------
+supabase link --project-ref YOUR_PROJECT_REF
+
+NOTE: Replace YOUR_PROJECT_REF with your actual project reference ID
+Find it at: Supabase Dashboard → Project Settings → General → Reference ID
+
+
+STEP 5: Deploy the Edge Function
+----------------------------------
+supabase functions deploy verify-razorpay-payment
+
+
+STEP 6: Set Razorpay Secret
+----------------------------------
+supabase secrets set RAZORPAY_KEY_SECRET=YOUR_RAZORPAY_SECRET_HERE
+
+NOTE: Replace YOUR_RAZORPAY_SECRET_HERE with your actual secret
+Find it at: https://dashboard.razorpay.com/ → Settings → API Keys → Key Secret
+
+
+STEP 7: Verify deployment
+----------------------------------
+supabase secrets list
+
+You should see RAZORPAY_KEY_SECRET in the list
+
+
+STEP 8: Test on your website
+----------------------------------
+1. Open your website
+2. Add item to cart
+3. Go to checkout
+4. Complete ₹1 test payment
+5. Should see "Payment successful!" (not error)
+
+
+STEP 9: Verify in database (Optional)
+----------------------------------
+Go to Supabase Dashboard → SQL Editor
+Run this query:
+
+SELECT 
+  id, 
+  payment_status, 
+  order_status, 
+  razorpay_payment_id,
+  created_at
+FROM orders
+ORDER BY created_at DESC
+LIMIT 1;
+
+Expected: payment_status = 'paid', order_status = 'confirmed'
+
+
+================================================================
+THAT'S IT! Payment should now work perfectly.
+================================================================
+
+If you encounter any issues:
+1. Check Edge Function logs in Supabase Dashboard
+2. Run TEST_DIRECT_PAYMENT.sql in SQL Editor
+3. Read DEPLOY_DIRECT_PAYMENT_FLOW.md for troubleshooting

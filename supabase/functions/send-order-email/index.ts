@@ -1,5 +1,4 @@
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts'
-import { SMTPClient } from "https://deno.land/x/denomailer@1.6.0/mod.ts"
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -24,36 +23,37 @@ serve(async (req) => {
     console.log(`📧 Sending email to: ${recipient_email}`)
     console.log(`📌 Subject: ${subject}`)
 
-    // SMTP configuration from environment
-    const smtpHost = Deno.env.get('SMTP_HOST') || 'smtp.hostinger.com'
-    const smtpPort = Number(Deno.env.get('SMTP_PORT')) || 465
-    const smtpUser = Deno.env.get('SMTP_USER') || 'orders@kustomkoats.in'
-    const smtpPass = Deno.env.get('SMTP_PASS') || ''
+    // Use Resend API for reliable email delivery
+    const resendApiKey = Deno.env.get('RESEND_API_KEY')
+    const fromEmail = Deno.env.get('SMTP_USER') || 'orders@kustomkoats.in'
 
-    const client = new SMTPClient({
-      connection: {
-        hostname: smtpHost,
-        port: smtpPort,
-        tls: true,
-        auth: {
-          username: smtpUser,
-          password: smtpPass,
-        },
+    if (!resendApiKey) {
+      throw new Error('RESEND_API_KEY is not configured')
+    }
+
+    // Send email via Resend API
+    const resendResponse = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${resendApiKey}`,
+        'Content-Type': 'application/json'
       },
+      body: JSON.stringify({
+        from: `KUSTOM KOATS <${fromEmail}>`,
+        to: [recipient_email],
+        subject: subject,
+        html: html_content,
+      })
     })
 
-    // Send email
-    await client.send({
-      from: `KUSTOM KOATS <${smtpUser}>`,
-      to: recipient_email,
-      subject: subject,
-      content: html_content,
-      html: html_content,
-    })
+    const resendData = await resendResponse.json()
 
-    await client.close()
+    if (!resendResponse.ok) {
+      throw new Error(`Resend API error: ${JSON.stringify(resendData)}`)
+    }
 
     console.log(`✅ Email sent successfully to: ${recipient_email}`)
+    console.log(`📬 Resend ID: ${resendData.id}`)
 
     // Update email_queue status to 'sent'
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
@@ -71,6 +71,7 @@ serve(async (req) => {
         status: 'sent',
         sent_at: new Date().toISOString(),
         last_error: null,
+        metadata: { resend_id: resendData.id }
       }),
     })
 
@@ -83,7 +84,8 @@ serve(async (req) => {
         success: true, 
         message: 'Email sent successfully',
         email_id: email_id,
-        recipient: recipient_email
+        recipient: recipient_email,
+        resend_id: resendData.id
       }),
       { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )
@@ -92,24 +94,25 @@ serve(async (req) => {
     
     // Try to update email_queue with error
     try {
-      const { email_id } = await req.json()
-      const supabaseUrl = Deno.env.get('SUPABASE_URL')!
-      const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+      const body = await req.json()
+      const email_id = body.email_id
+      
+      if (email_id) {
+        const supabaseUrl = Deno.env.get('SUPABASE_URL')!
+        const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 
-      await fetch(`${supabaseUrl}/rest/v1/email_queue?id=eq.${email_id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': supabaseKey,
-          'Authorization': `Bearer ${supabaseKey}`,
-        },
-        body: JSON.stringify({
-          status: 'failed',
-          failed_at: new Date().toISOString(),
-          last_error: error.message,
-          retry_count: 0, // Will retry on next trigger if needed
-        }),
-      })
+        await fetch(`${supabaseUrl}/rest/v1/email_queue?id=eq.${email_id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': supabaseKey,
+            'Authorization': `Bearer ${supabaseKey}`,
+          },
+          body: JSON.stringify({
+            last_error: error.message,
+          }),
+        })
+      }
     } catch (updateError) {
       console.error('Failed to update error status:', updateError)
     }
