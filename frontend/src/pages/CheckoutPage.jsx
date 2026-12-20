@@ -297,11 +297,23 @@ export default function CheckoutPage() {
               // Get customer phone from address (address has phone field)
               const customerPhone = addr.phone || guestPhone || ''
               
+              // Validate required Shiprocket fields
+              if (!addr.address1 || !addr.city || !addr.state || !addr.pincode || !customerPhone) {
+                console.warn('⚠️ Missing required address fields for Shiprocket:', {
+                  address1: addr.address1,
+                  city: addr.city,
+                  state: addr.state,
+                  pincode: addr.pincode,
+                  phone: customerPhone
+                })
+                throw new Error('Incomplete address data for Shiprocket')
+              }
+              
               const shiprocketOrderData = {
                 order_id: dbOrder.id.toString(),
                 order_date: new Date().toISOString().split('T')[0],
                 pickup_location: 'work',  // Your Shiprocket pickup location
-                customer_name: user ? user.user_metadata?.full_name : guestName,
+                customer_name: user ? (user.user_metadata?.full_name || guestName || 'Customer') : guestName,
                 customer_last_name: '', // Split if needed
                 customer_email: user?.email || guestEmail,
                 customer_phone: customerPhone,
@@ -331,7 +343,7 @@ export default function CheckoutPage() {
                 weight: items.reduce((sum, i) => sum + (i.quantity * 0.5), 0) // 0.5kg per item
               }
               
-              console.log('📦 Creating Shiprocket order with phone:', customerPhone)
+              console.log('📦 Creating Shiprocket order with data:', shiprocketOrderData)
               const shipment = await createShiprocketOrder(shiprocketOrderData)
               console.log('✅ Shiprocket order created successfully:', shipment)
             } catch (shiprocketError) {

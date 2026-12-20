@@ -97,30 +97,57 @@ serve(async (req) => {
 
       console.log(`Order ${order.id} updated successfully`)
 
-      // Trigger payment success email notifications via backend
+      // Trigger payment success email notifications directly via email_queue
       try {
-        const backendUrl = Deno.env.get('BACKEND_URL') || 'http://localhost:3001'
-        const serviceRoleKey = SUPABASE_SERVICE_ROLE_KEY
-        
-        const emailResponse = await fetch(`${backendUrl}/api/internal/notifications/payment-success`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${serviceRoleKey}`
-          },
-          body: JSON.stringify({
-            orderId: order.id,
-            userId: order.user_id
+        // Fetch order details with user and items
+        const { data: fullOrder } = await supabase
+          .from('orders')
+          .select(`
+            *,
+            user:users(*),
+            order_items(*, product:products(*))
+          `)
+          .eq('id', order.id)
+          .single()
+
+        if (fullOrder && fullOrder.user) {
+          // Queue customer payment success email
+          await supabase.from('email_queue').insert({
+            recipient_email: fullOrder.user.email,
+            recipient_name: fullOrder.user.full_name || 'Customer',
+            subject: `Payment Successful - Order #${fullOrder.order_number}`,
+            html_content: `Payment confirmation email for order ${fullOrder.order_number}`,
+            email_type: 'payment_success',
+            status: 'pending',
+            metadata: { order_id: fullOrder.id, user_id: fullOrder.user_id }
           })
-        })
-        
-        if (!emailResponse.ok) {
-          console.error('Failed to trigger payment success emails:', await emailResponse.text())
-        } else {
-          console.log('✅ Payment success emails triggered')
+
+          // Queue customer order confirmation email
+          await supabase.from('email_queue').insert({
+            recipient_email: fullOrder.user.email,
+            recipient_name: fullOrder.user.full_name || 'Customer',
+            subject: `Order Confirmed - #${fullOrder.order_number}`,
+            html_content: `Order confirmation email for order ${fullOrder.order_number}`,
+            email_type: 'order_confirmation',
+            status: 'pending',
+            metadata: { order_id: fullOrder.id, user_id: fullOrder.user_id }
+          })
+
+          // Queue admin notification email
+          await supabase.from('email_queue').insert({
+            recipient_email: Deno.env.get('ADMIN_EMAIL') || 'admin@kustomkoats.in',
+            recipient_name: 'Admin',
+            subject: `New Order Received - #${fullOrder.order_number}`,
+            html_content: `New order notification for ${fullOrder.order_number}`,
+            email_type: 'new_order_admin',
+            status: 'pending',
+            metadata: { order_id: fullOrder.id }
+          })
+
+          console.log('✅ Payment success emails queued')
         }
       } catch (emailError) {
-        console.error('Error triggering payment success emails:', emailError)
+        console.error('Error queueing payment success emails:', emailError)
         // Don't fail the webhook if email fails
       }
 
@@ -200,31 +227,51 @@ serve(async (req) => {
       } else {
         console.log('Payment failure recorded successfully')
         
-        // Trigger payment failure email notifications via backend
+        // Trigger payment failure email notifications directly via email_queue
         try {
-          const backendUrl = Deno.env.get('BACKEND_URL') || 'http://localhost:3001'
-          const serviceRoleKey = SUPABASE_SERVICE_ROLE_KEY
-          
-          const emailResponse = await fetch(`${backendUrl}/api/internal/notifications/payment-failure`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${serviceRoleKey}`
-            },
-            body: JSON.stringify({
-              orderId: order?.id || null,
-              paymentFailureId: failureRecord.id,
-              userId: order?.user_id || null
-            })
-          })
-          
-          if (!emailResponse.ok) {
-            console.error('Failed to trigger payment failure emails:', await emailResponse.text())
-          } else {
-            console.log('✅ Payment failure emails triggered')
+          if (order?.user_id) {
+            // Get user details
+            const { data: user } = await supabase
+              .from('users')
+              .select('email, full_name')
+              .eq('id', order.user_id)
+              .single()
+
+            if (user) {
+              // Queue customer payment failure email
+              await supabase.from('email_queue').insert({
+                recipient_email: user.email,
+                recipient_name: user.full_name || 'Customer',
+                subject: `Payment Failed - Order #${razorpayOrderId}`,
+                html_content: `Payment failure notification for order ${razorpayOrderId}. Error: ${errorDescription}`,
+                email_type: 'payment_failed_customer',
+                status: 'pending',
+                metadata: { 
+                  order_id: order.id, 
+                  payment_failure_id: failureRecord.id,
+                  user_id: order.user_id 
+                }
+              })
+
+              // Queue admin payment failure email
+              await supabase.from('email_queue').insert({
+                recipient_email: Deno.env.get('ADMIN_EMAIL') || 'admin@kustomkoats.in',
+                recipient_name: 'Admin',
+                subject: `Payment Failure Alert - Order #${razorpayOrderId}`,
+                html_content: `Payment failure for customer ${user.email}. Error: ${errorDescription}`,
+                email_type: 'payment_failed_admin',
+                status: 'pending',
+                metadata: { 
+                  order_id: order.id, 
+                  payment_failure_id: failureRecord.id 
+                }
+              })
+
+              console.log('✅ Payment failure emails queued')
+            }
           }
         } catch (emailError) {
-          console.error('Error triggering payment failure emails:', emailError)
+          console.error('Error queueing payment failure emails:', emailError)
           // Don't fail the webhook if email fails
         }
       }

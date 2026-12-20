@@ -89,9 +89,18 @@ router.get('/addresses',
 
       if (error) throw error;
 
+      // Flatten address_data JSONB fields to top level for easier frontend access
+      const flattenedData = (data || []).map(addr => ({
+        ...addr,
+        // Spread structured fields to top level
+        ...(addr.address_data || {}),
+        // Keep original fields for backward compatibility
+        address: addr.address
+      }));
+
       res.json({ 
         success: true, 
-        data: data || [] 
+        data: flattenedData
       });
     } catch (error) {
       console.error('Error fetching addresses:', error);
@@ -128,7 +137,20 @@ router.post('/addresses',
         is_default = false
       } = req.body;
 
-      // If structured address fields are provided, format them into a single string
+      // Store structured address data as JSONB for Shiprocket and other integrations
+      const addressData = {
+        label: label || 'Home',
+        full_name: full_name || '',
+        phone: phone || '',
+        address1: address1 || '',
+        address2: address2 || '',
+        city: city || '',
+        state: state || '',
+        pincode: pincode || '',
+        is_default: is_default
+      };
+
+      // If structured address fields are provided, format them into a single string for display
       let finalAddress = addressString;
       if (!finalAddress && (full_name || address1 || city)) {
         const parts = [];
@@ -167,6 +189,7 @@ router.post('/addresses',
         .insert({ 
           user_id: userId,
           address: finalAddress,
+          address_data: addressData,
           is_active: is_default ? true : is_active
         })
         .select()
@@ -174,9 +197,16 @@ router.post('/addresses',
 
       if (error) throw error;
 
+      // Return both formatted address and structured data
+      const responseData = {
+        ...data,
+        // Flatten structured fields to top level for backward compatibility
+        ...addressData
+      };
+
       res.status(201).json({ 
         success: true, 
-        data,
+        data: responseData,
         message: 'Address added successfully' 
       });
     } catch (error) {
@@ -218,28 +248,45 @@ router.put('/addresses/:id',
       // Build update object
       const updates = {};
 
-      // If structured address fields are provided, format them into a single string
-      if (full_name || address1 || city || addressString) {
-        let finalAddress = addressString;
-        if (!finalAddress && (full_name || address1 || city)) {
-          const parts = [];
-          if (label) parts.push(`[${label}]`);
-          if (full_name) parts.push(full_name);
-          if (phone) parts.push(`Ph: ${phone}`);
-          if (address1) parts.push(address1);
-          if (address2) parts.push(address2);
-          if (city && state && pincode) {
-            parts.push(`${city}, ${state} - ${pincode}`);
-          } else {
-            if (city) parts.push(city);
-            if (state) parts.push(state);
-            if (pincode) parts.push(pincode);
-          }
-          finalAddress = parts.join(', ');
+      // Build structured address data if any fields are provided
+      if (label || full_name || phone || address1 || address2 || city || state || pincode) {
+        // Get existing address data first
+        const { data: existingAddr } = await supabase
+          .from('addresses')
+          .select('address_data')
+          .eq('id', id)
+          .eq('user_id', userId)
+          .single();
+
+        const existingData = existingAddr?.address_data || {};
+        
+        updates.address_data = {
+          label: label !== undefined ? label : existingData.label,
+          full_name: full_name !== undefined ? full_name : existingData.full_name,
+          phone: phone !== undefined ? phone : existingData.phone,
+          address1: address1 !== undefined ? address1 : existingData.address1,
+          address2: address2 !== undefined ? address2 : existingData.address2,
+          city: city !== undefined ? city : existingData.city,
+          state: state !== undefined ? state : existingData.state,
+          pincode: pincode !== undefined ? pincode : existingData.pincode,
+          is_default: is_default !== undefined ? is_default : existingData.is_default
+        };
+
+        // Update formatted address string
+        const parts = [];
+        if (updates.address_data.label) parts.push(`[${updates.address_data.label}]`);
+        if (updates.address_data.full_name) parts.push(updates.address_data.full_name);
+        if (updates.address_data.phone) parts.push(`Ph: ${updates.address_data.phone}`);
+        if (updates.address_data.address1) parts.push(updates.address_data.address1);
+        if (updates.address_data.address2) parts.push(updates.address_data.address2);
+        if (updates.address_data.city && updates.address_data.state && updates.address_data.pincode) {
+          parts.push(`${updates.address_data.city}, ${updates.address_data.state} - ${updates.address_data.pincode}`);
+        } else {
+          if (updates.address_data.city) parts.push(updates.address_data.city);
+          if (updates.address_data.state) parts.push(updates.address_data.state);
+          if (updates.address_data.pincode) parts.push(updates.address_data.pincode);
         }
-        if (finalAddress && finalAddress.trim()) {
-          updates.address = finalAddress;
-        }
+        updates.address = parts.join(', ');
       }
 
       if (is_active !== undefined) updates.is_active = is_active;
@@ -271,9 +318,15 @@ router.put('/addresses/:id',
 
       if (error) throw error;
 
+      // Return flattened data
+      const responseData = {
+        ...data,
+        ...(data.address_data || {})
+      };
+
       res.json({ 
         success: true, 
-        data,
+        data: responseData,
         message: 'Address updated successfully' 
       });
     } catch (error) {
