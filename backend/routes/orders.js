@@ -57,7 +57,7 @@ router.get('/',
 
       let query = supabase
         .from('orders')
-        .select('*, order_items(*), profiles(email, full_name)', { count: 'exact' })
+        .select('*, order_items(*), users(email, name)', { count: 'exact' })
         .range(offset, offset + limit - 1)
         .order('created_at', { ascending: false });
 
@@ -111,13 +111,13 @@ router.get('/:id',
       }
 
       // Check if user owns this order or is admin
-      const { data: profile } = await supabase
-        .from('profiles')
+      const { data: userProfile } = await supabase
+        .from('users')
         .select('role')
         .eq('id', req.user.id)
         .single();
 
-      if (data.user_id !== req.user.id && profile?.role !== 'admin') {
+      if (data.user_id !== req.user.id && userProfile?.role !== 'admin') {
         return res.status(403).json({ 
           error: 'Forbidden', 
           message: 'You do not have access to this order' 
@@ -253,9 +253,9 @@ router.patch('/:id/status',
         .from('orders')
         .select(`
           *,
-          profiles!orders_user_id_fkey (
+          users!orders_user_id_fkey (
             email,
-            full_name
+            name
           )
         `)
         .eq('id', id)
@@ -294,11 +294,11 @@ router.patch('/:id/status',
       }
 
       // Send status update email to customer
-      if (orderBefore.profiles?.email) {
+      if (orderBefore.users?.email) {
         try {
           await sendOrderStatusUpdateEmail({
-            name: orderBefore.profiles.full_name || 'Customer',
-            email: orderBefore.profiles.email,
+            name: orderBefore.users.name || 'Customer',
+            email: orderBefore.users.email,
             orderId: data.id,
             displayOrderId: data.display_order_id || data.id,
             status: status,
