@@ -1,4 +1,4 @@
-import * as orderService from '../services/orderService.js';
+import { OrderService } from '../services/orderService.js';
 import { 
   sendOrderConfirmationEmail, 
   sendNewOrderNotificationToAdmin,
@@ -11,7 +11,10 @@ import {
 export async function getMyOrders(req, res) {
   try {
     const { limit = 20, offset = 0 } = req.query;
-    const { orders, count } = await orderService.fetchUserOrders(req.user.id, parseInt(limit), parseInt(offset));
+    const { orders, count } = await OrderService.listForUser(req.user.id, { 
+      limit: parseInt(limit), 
+      offset: parseInt(offset) 
+    });
 
     res.json({
       success: true,
@@ -22,7 +25,7 @@ export async function getMyOrders(req, res) {
     });
   } catch (error) {
     console.error('Error fetching orders:', error);
-    res.status(500).json({
+    res.status(error.status || 500).json({
       error: 'Failed to fetch orders',
       message: error.message
     });
@@ -35,7 +38,11 @@ export async function getMyOrders(req, res) {
 export async function getAllOrders(req, res) {
   try {
     const { status, limit = 50, offset = 0 } = req.query;
-    const { orders, count } = await orderService.fetchAllOrders(status, parseInt(limit), parseInt(offset));
+    const filters = status ? { status } : {};
+    const { orders, count } = await OrderService.listAll(filters, { 
+      limit: parseInt(limit), 
+      offset: parseInt(offset) 
+    }, req.user);
 
     res.json({
       success: true,
@@ -46,7 +53,7 @@ export async function getAllOrders(req, res) {
     });
   } catch (error) {
     console.error('Error fetching orders:', error);
-    res.status(500).json({
+    res.status(error.status || 500).json({
       error: 'Failed to fetch orders',
       message: error.message
     });
@@ -59,26 +66,14 @@ export async function getAllOrders(req, res) {
 export async function getOrder(req, res) {
   try {
     const { id } = req.params;
-    const isAdmin = await orderService.checkAdminRole(req.user.id);
-    const order = await orderService.fetchOrder(id, req.user.id, isAdmin);
+    const order = await OrderService.get(id, req.user);
 
     res.json({ success: true, data: order });
   } catch (error) {
     console.error('Error fetching order:', error);
 
-    if (error.message === 'Order not found') {
-      return res.status(404).json({ error: 'Order not found' });
-    }
-
-    if (error.message.includes('Forbidden')) {
-      return res.status(403).json({
-        error: 'Forbidden',
-        message: 'You do not have access to this order'
-      });
-    }
-
-    res.status(500).json({
-      error: 'Failed to fetch order',
+    res.status(error.status || 500).json({
+      error: error.status === 404 ? 'Order not found' : 'Failed to fetch order',
       message: error.message
     });
   }
@@ -90,13 +85,13 @@ export async function getOrder(req, res) {
 export async function createOrder(req, res) {
   try {
     const { items, shipping_address, payment_method, promo_code } = req.body;
-    const order = await orderService.createOrder(
-      req.user.id,
+    const order = await OrderService.create({
+      userId: req.user.id,
       items,
-      shipping_address,
-      payment_method,
-      promo_code
-    );
+      shippingAddress: shipping_address,
+      paymentMethod: payment_method,
+      promoCode: promo_code
+    });
 
     // Send order confirmation emails (non-blocking)
     try {
@@ -159,7 +154,7 @@ export async function createOrder(req, res) {
     });
   } catch (error) {
     console.error('Error creating order:', error);
-    res.status(500).json({
+    res.status(error.status || 500).json({
       error: 'Failed to create order',
       message: error.message
     });
@@ -183,22 +178,20 @@ export async function updateOrderStatus(req, res) {
       .single();
 
     // Update order status
-    const order = await orderService.updateOrderStatus(id, status);
+    const order = await OrderService.updateStatus(id, status, req.user);
 
     // Send status update email (non-blocking) - only if status actually changed
     if (order && oldOrder && oldOrder.order_status !== status) {
       try {
         // Fetch user email
         const { data: userData } = await supabase
-          .from('auth.users')
-          .select('email, raw_user_meta_data')
+          .from('users')
+          .select('email, name')
           .eq('id', order.user_id)
           .single();
 
         const userEmail = userData?.email || order.guest_email;
-        const userName = userData?.raw_user_meta_data?.full_name || 
-                        userData?.email?.split('@')[0] || 
-                        'Customer';
+        const userName = userData?.name || userData?.email?.split('@')[0] || 'Customer';
 
         if (userEmail) {
           sendOrderStatusUpdateEmail({
@@ -229,12 +222,8 @@ export async function updateOrderStatus(req, res) {
   } catch (error) {
     console.error('Error updating order:', error);
 
-    if (error.message === 'Order not found') {
-      return res.status(404).json({ error: 'Order not found' });
-    }
-
-    res.status(500).json({
-      error: 'Failed to update order',
+    res.status(error.status || 500).json({
+      error: error.status === 404 ? 'Order not found' : 'Failed to update order',
       message: error.message
     });
   }
