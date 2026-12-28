@@ -12,7 +12,7 @@ const router = express.Router();
  * POST /api/payment/verify-razorpay
  * Verify Razorpay payment signature and update order
  */
-router.post('/verify-razorpay', async (req, res) => {
+router.post(['/verify', '/verify-razorpay'], async (req, res) => {
   try {
     const {
       razorpay_order_id,
