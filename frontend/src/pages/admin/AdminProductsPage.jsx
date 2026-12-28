@@ -37,6 +37,9 @@ const emptyProduct = () => ({
   techDetailsDescription: '',
   usageSteps: [],
   numSteps: 0,
+  social_media_links: { instagram: '', facebook: '', youtube: '' },
+  has_variants: null, // Set to null initially - forces admin to choose Yes/No
+  variants: [], // Dynamic size/variants with individual pricing
 })
 
 const emptyBar  = () => ({ title: '', labels: ['', '', ''], selected_value: '' })
@@ -495,6 +498,315 @@ function UsageStepsEditor({ usageSteps, numSteps, onChange }) {
 }
 
 // ─────────────────────────────────────────────
+// SOCIAL MEDIA LINKS EDITOR (inside product form)
+// ─────────────────────────────────────────────
+function SocialMediaLinksEditor({ socialMediaLinks, onChange }) {
+  const S = {
+    secHead: { fontSize: '0.9375rem', fontWeight: 600, color: '#000', fontFamily: "'Inter', sans-serif", marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8 },
+    hint: { fontSize: '0.75rem', fontWeight: 400, color: '#999' },
+    label: { fontSize: '0.75rem', fontWeight: 600, color: '#333', fontFamily: "'Inter', sans-serif", marginBottom: 5, display: 'block' },
+    input: { width: '100%', padding: '9px 12px', border: '1px solid #E0E0E0', borderRadius: 7, fontSize: '0.875rem', fontFamily: "'Inter', sans-serif", color: '#000', background: '#FFF', outline: 'none', boxSizing: 'border-box' },
+    card: { background: '#FAFAFA', border: '1px solid #F0F0F0', borderRadius: 10, padding: '14px 16px', marginBottom: 10 },
+  }
+
+  const links = socialMediaLinks || { instagram: '', facebook: '', youtube: '' }
+
+  const updateLink = (platform, value) => {
+    onChange('social_media_links', {
+      ...links,
+      [platform]: value
+    })
+  }
+
+  return (
+    <div style={{ marginTop: 24 }}>
+      <div style={S.secHead}>
+        🎥 Social Media Demo Links
+        <span style={S.hint}>(Optional - Product demo videos/reels)</span>
+      </div>
+      <p style={{ fontSize: '0.8125rem', color: '#666', marginBottom: 16, fontFamily: "'Inter', sans-serif" }}>
+        Add links to Instagram reels, Facebook videos, or YouTube videos showing how to use this product. 
+        Icons will only appear on the product page if links are provided.
+      </p>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* Instagram */}
+        <div style={S.card}>
+          <label style={S.label}>
+            📷 Instagram Reel URL
+          </label>
+          <input
+            type="url"
+            style={S.input}
+            value={links.instagram || ''}
+            onChange={e => updateLink('instagram', e.target.value)}
+            placeholder="https://www.instagram.com/reel/abc123..."
+          />
+          <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+            Paste the full Instagram reel link
+          </div>
+        </div>
+
+        {/* Facebook */}
+        <div style={S.card}>
+          <label style={S.label}>
+            📘 Facebook Video URL
+          </label>
+          <input
+            type="url"
+            style={S.input}
+            value={links.facebook || ''}
+            onChange={e => updateLink('facebook', e.target.value)}
+            placeholder="https://www.facebook.com/watch?v=123456..."
+          />
+          <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+            Paste the full Facebook video link
+          </div>
+        </div>
+
+        {/* YouTube */}
+        <div style={S.card}>
+          <label style={S.label}>
+            🎬 YouTube Video URL
+          </label>
+          <input
+            type="url"
+            style={S.input}
+            value={links.youtube || ''}
+            onChange={e => updateLink('youtube', e.target.value)}
+            placeholder="https://www.youtube.com/watch?v=abc123xyz..."
+          />
+          <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+            Paste the full YouTube video link
+          </div>
+        </div>
+      </div>
+
+      {/* Preview of which icons will show */}
+      {(links.instagram || links.facebook || links.youtube) && (
+        <div style={{ marginTop: 16, padding: 12, background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: 8 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0369A1', marginBottom: 6 }}>
+            ✓ Icons that will appear on product page:
+          </div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {links.instagram && (
+              <span style={{ fontSize: '0.75rem', background: '#FFF', padding: '4px 8px', borderRadius: 6, border: '1px solid #E0E0E0' }}>
+                📷 Instagram
+              </span>
+            )}
+            {links.facebook && (
+              <span style={{ fontSize: '0.75rem', background: '#FFF', padding: '4px 8px', borderRadius: 6, border: '1px solid #E0E0E0' }}>
+                📘 Facebook
+              </span>
+            )}
+            {links.youtube && (
+              <span style={{ fontSize: '0.75rem', background: '#FFF', padding: '4px 8px', borderRadius: 6, border: '1px solid #E0E0E0' }}>
+                🎬 YouTube
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────
+// VARIANTS EDITOR (dynamic size/price variants with full pricing)
+// ─────────────────────────────────────────────
+function VariantsEditor({ variants, hasVariants, onChange }) {
+  const S = {
+    label: { fontSize: '0.75rem', fontWeight: 600, color: '#333', fontFamily: "'Inter', sans-serif", marginBottom: 5, display: 'block' },
+    input: { width: '100%', padding: '9px 12px', border: '1px solid #E0E0E0', borderRadius: 7, fontSize: '0.875rem', fontFamily: "'Inter', sans-serif", color: '#000', background: '#FFF', outline: 'none', boxSizing: 'border-box' },
+    card: { background: '#FAFAFA', border: '1px solid #F0F0F0', borderRadius: 10, padding: '16px', marginBottom: 12, position: 'relative' },
+    removeBtn: { position: 'absolute', top: 12, right: 12, background: '#FEE2E2', color: '#DC2626', border: 'none', borderRadius: 6, padding: '6px 10px', fontSize: '0.75rem', cursor: 'pointer', fontWeight: 600 },
+    addBtn: { background: '#CA2A31', color: '#FFF', border: 'none', borderRadius: 7, padding: '10px 16px', fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'Inter', sans-serif" },
+  }
+
+  // Only render if variants are enabled
+  if (!hasVariants) return null
+
+  const variantsList = variants || []
+
+  const addVariant = () => {
+    onChange('variants', [...variantsList, { 
+      name: '', 
+      original_price: '', 
+      price: '', 
+      wholesale_price: '', 
+      dealer_price: '' 
+    }])
+  }
+
+  const updateVariant = (index, field, value) => {
+    const updated = [...variantsList]
+    updated[index] = { ...updated[index], [field]: value }
+    onChange('variants', updated)
+  }
+
+  const removeVariant = (index) => {
+    const updated = variantsList.filter((_, i) => i !== index)
+    onChange('variants', updated)
+  }
+
+  return (
+    <div style={{ marginTop: 24, padding: '20px', background: '#FEFEFE', border: '1px solid #E5E5E5', borderRadius: 12 }}>
+      <div style={{ fontSize: '0.9375rem', fontWeight: 600, color: '#000', fontFamily: "'Inter', sans-serif", marginBottom: 16 }}>
+        Add Product Variants
+      </div>
+
+      {variantsList.length === 0 && (
+        <div style={{ padding: 20, background: '#FFF9E6', border: '1px solid #FDE68A', borderRadius: 10, marginBottom: 16, textAlign: 'center' }}>
+          <p style={{ fontSize: '0.875rem', color: '#92400E', fontFamily: "'Inter', sans-serif" }}>
+            No variants added yet. Click "Add Variant" below to create size options.
+          </p>
+        </div>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
+        {variantsList.map((variant, idx) => (
+              <div key={idx} style={S.card}>
+                <button
+                  type="button"
+                  style={S.removeBtn}
+                  onClick={() => removeVariant(idx)}
+                >
+                  ✕ Remove
+                </button>
+
+                <div style={{ paddingRight: 90 }}>
+                  {/* Variant Name */}
+                  <div style={{ marginBottom: 16 }}>
+                    <label style={{ ...S.label, fontSize: '0.875rem', fontWeight: 700, color: '#000' }}>
+                      Variant #{idx + 1} - Size/Name *
+                    </label>
+                    <input
+                      type="text"
+                      style={{ ...S.input, fontWeight: 600 }}
+                      value={variant.name || ''}
+                      onChange={e => updateVariant(idx, 'name', e.target.value)}
+                      placeholder="e.g., 50ml, 100g, Small, Medium"
+                      required
+                    />
+                    <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+                      Enter the size or variant name that customers will see
+                    </div>
+                  </div>
+
+                  {/* Pricing Grid */}
+                  <div style={{ 
+                    display: 'grid', 
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', 
+                    gap: 12,
+                    padding: '12px',
+                    background: '#FFF',
+                    borderRadius: 8,
+                    border: '1px solid #E0E0E0'
+                  }}>
+                    <div>
+                      <label style={S.label}>
+                        Original Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        style={S.input}
+                        value={variant.original_price || ''}
+                        onChange={e => updateVariant(idx, 'original_price', e.target.value)}
+                        placeholder="e.g., 1000"
+                        min="0"
+                        step="0.01"
+                      />
+                      <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+                        Crossed-out price
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={S.label}>
+                        Sales Price (₹) *
+                      </label>
+                      <input
+                        type="number"
+                        style={S.input}
+                        value={variant.price || ''}
+                        onChange={e => updateVariant(idx, 'price', e.target.value)}
+                        placeholder="e.g., 900"
+                        min="0"
+                        step="0.01"
+                        required
+                      />
+                      <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+                        Normal user price
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={S.label}>
+                        Wholesaler Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        style={S.input}
+                        value={variant.wholesale_price || ''}
+                        onChange={e => updateVariant(idx, 'wholesale_price', e.target.value)}
+                        placeholder="e.g., 850"
+                        min="0"
+                        step="0.01"
+                      />
+                      <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+                        For wholesalers
+                      </div>
+                    </div>
+
+                    <div>
+                      <label style={S.label}>
+                        Dealer Price (₹)
+                      </label>
+                      <input
+                        type="number"
+                        style={S.input}
+                        value={variant.dealer_price || ''}
+                        onChange={e => updateVariant(idx, 'dealer_price', e.target.value)}
+                        placeholder="e.g., 800"
+                        min="0"
+                        step="0.01"
+                      />
+                      <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+                        For dealers
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+      <button type="button" style={S.addBtn} onClick={addVariant}>
+        <Plus size={16} />
+        Add Variant
+      </button>
+
+      {/* Preview */}
+      {variantsList.length > 0 && (
+            <div style={{ marginTop: 16, padding: 12, background: '#F0F9FF', border: '1px solid #BAE6FD', borderRadius: 8 }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0369A1', marginBottom: 8 }}>
+                ✓ Variants that will appear on product page:
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {variantsList.filter(v => v.name && v.price).map((variant, idx) => (
+                  <span key={idx} style={{ fontSize: '0.75rem', background: '#FFF', padding: '6px 12px', borderRadius: 6, border: '1px solid #E0E0E0', fontFamily: "'Inter', sans-serif" }}>
+                    {variant.name} - ₹{parseFloat(variant.price).toLocaleString('en-IN')}
+                    {variant.wholesale_price && ` (W: ₹${parseFloat(variant.wholesale_price).toLocaleString('en-IN')})`}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────
 // PRODUCT FORM MODAL
 // ─────────────────────────────────────────────
 function ProductFormModal({ initialData, categories, onClose, onSaved }) {
@@ -512,6 +824,120 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
   const [dbCategories, setDbCategories] = useState([])
 
   const setField = (k, v) => setForm(f => ({ ...f, [k]: v }))
+
+  // Generate SKU code from subcategory or category name
+  const generateCodeFromName = (name) => {
+    if (!name) return ''
+    // Split by spaces and take first letter of each word, limit to 2-5 chars
+    const words = name.trim().toUpperCase().split(/\s+/)
+    if (words.length === 1) {
+      // Single word: take first 2-3 characters
+      return words[0].substring(0, Math.min(3, words[0].length))
+    }
+    // Multiple words: take first letter of each word
+    return words.map(w => w[0]).join('').substring(0, 5)
+  }
+
+  // Auto-generate SKU based on subcategory selection
+  const generateSKU = async (subcategoryId, categoryName) => {
+    try {
+      let codePrefix = ''
+      
+      if (subcategoryId) {
+        // Find the subcategory
+        const subcategory = allSubcategories.find(s => s.id === subcategoryId)
+        if (subcategory) {
+          // Use subcategory_code if exists, otherwise generate from name
+          codePrefix = subcategory.subcategory_code || generateCodeFromName(subcategory.name)
+        }
+      } else if (categoryName) {
+        // No subcategory selected, use category code
+        const category = dbCategories.find(c => c.name === categoryName)
+        if (category && category.category_code) {
+          codePrefix = category.category_code
+        } else {
+          codePrefix = generateCodeFromName(categoryName)
+        }
+      }
+
+      if (!codePrefix) return ''
+
+      // Count existing products with this subcategory (or category if no subcategory)
+      let query = supabase.from('products').select('custom_id', { count: 'exact' })
+      
+      if (subcategoryId) {
+        query = query.eq('subcategory_id', subcategoryId)
+      } else if (categoryName) {
+        query = query.eq('category', categoryName).is('subcategory_id', null)
+      }
+
+      const { data, count } = await query
+      
+      // Find the highest number used with this prefix
+      let maxNum = 0
+      if (data && data.length > 0) {
+        data.forEach(p => {
+          if (p.custom_id && p.custom_id.startsWith(codePrefix + '-')) {
+            const numPart = p.custom_id.split('-').pop()
+            const num = parseInt(numPart)
+            if (!isNaN(num) && num > maxNum) {
+              maxNum = num
+            }
+          }
+        })
+      }
+
+      // Generate next number with leading zeros
+      const nextNum = (maxNum + 1).toString().padStart(3, '0')
+      return `${codePrefix}-${nextNum}`
+    } catch (err) {
+      console.error('Error generating SKU:', err)
+      return ''
+    }
+  }
+
+  // Generate Product ID from category code + SKU
+  const generateProductId = (categoryName, sku) => {
+    if (!categoryName || !sku || !sku.trim()) return ''
+    const category = categories.find(c => c.name === categoryName)
+    if (!category || !category.category_code) return ''
+    return `${category.category_code}-${sku.trim()}`
+  }
+
+  // Auto-generate SKU when subcategory or category changes
+  useEffect(() => {
+    const autoGenerateSKU = async () => {
+      // For NEW products: auto-generate if no custom SKU entered yet
+      // For EXISTING products: only regenerate if user changes subcategory/category
+      const isNewProduct = !form.id
+      
+      // Wait for data to load
+      if (allSubcategories.length === 0 && dbCategories.length === 0) return
+      
+      // For new products: generate if we have category and no SKU
+      // For existing products: allow regeneration by clearing the SKU field
+      if (isNewProduct || !form.custom_id) {
+        if (form.subcategory_id || form.category) {
+          const generatedSKU = await generateSKU(form.subcategory_id, form.category)
+          if (generatedSKU) {
+            setField('custom_id', generatedSKU)
+          }
+        }
+      }
+    }
+    
+    autoGenerateSKU()
+  }, [form.subcategory_id, form.category])  // Triggers when either changes
+
+  // Auto-generate Product ID when category or SKU changes
+  useEffect(() => {
+    if (form.category && form.custom_id && categories.length > 0) {
+      const generatedId = generateProductId(form.category, form.custom_id)
+      if (generatedId && generatedId !== form.display_product_id) {
+        setForm(f => ({ ...f, display_product_id: generatedId }))
+      }
+    }
+  }, [form.category, form.custom_id, categories])
 
   // Fetch GSTIN from settings
   useEffect(() => {
@@ -637,43 +1063,93 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!form.name.trim()) return toast.error('Product name is required')
-    if (!form.price) return toast.error('Price is required')
+    
+    // Auto-generate SKU if not present (for products without subcategory)
+    if (!form.custom_id && form.category) {
+      const generatedSKU = await generateSKU(form.subcategory_id, form.category)
+      if (generatedSKU) {
+        setField('custom_id', generatedSKU)
+        // Also update the form object directly for this save
+        form.custom_id = generatedSKU
+      }
+    }
+    
+    // Auto-generate Product ID if SKU is present but Product ID is missing
+    if (form.custom_id && form.category && !form.display_product_id) {
+      const generatedId = generateProductId(form.category, form.custom_id)
+      if (generatedId) {
+        setField('display_product_id', generatedId)
+        // Also update the form object directly for this save
+        form.display_product_id = generatedId
+      }
+    }
+    
+    // If variants are enabled, validate variants and auto-set price to lowest variant price
+    if (form.has_variants) {
+      const validVariants = form.variants.filter(v => v.name && v.price);
+      if (validVariants.length === 0) {
+        return toast.error('Please add at least one variant with name and price');
+      }
+      // Auto-set the price field to the lowest variant price
+      const lowestPrice = Math.min(...validVariants.map(v => parseFloat(v.price)));
+      setField('price', lowestPrice);
+    } else {
+      // For non-variant products, price is required
+      if (!form.price) return toast.error('Price is required');
+    }
+    
     setSaving(true)
 
     try {
       // Build product data — try with optional columns first, fall back without them
-      const buildData = (includeOptional = true) => ({
-        name: form.name.trim(),
-        description: form.description || null,
-        price: parseFloat(form.price),
-        category: form.category,
-        stock: parseInt(form.stock) || 0,
-        images: form.images.filter(Boolean),
-        tags: form.tags || [],
-        size: form.size || null,
-        hsn_code: form.hsn_code || '32089090',
-        usage_steps: form.usageSteps && form.usageSteps.length > 0 ? form.usageSteps : [],
-        sku: form.sku || null, // Always include SKU - required for image uploads
-        ...(includeOptional && {
-          original_price:  form.original_price  ? parseFloat(form.original_price)  : null,
-          wholesale_price: form.wholesale_price ? parseFloat(form.wholesale_price) : null,
-          dealer_price:    form.dealer_price    ? parseFloat(form.dealer_price)    : null,
-          custom_id: form.custom_id || null,
-          display_product_id: form.display_product_id || null,
-          brand: form.brand || null,
-          colour: form.colour || null,
-          finish: form.finish || null,
-          gtin_ean: form.gtin_ean || null,
-          internal_barcode: form.internal_barcode || null,
-          barcode_type: form.barcode_type || 'Code 128',
-          mrp: form.mrp ? parseFloat(form.mrp) : null,
-          status: form.status || 'Active',
-          tech_details_title: form.techDetailsTitle || null,
-          tech_details_description: form.techDetailsDescription || null,
-          subcategory_id: form.subcategory_id || null,
-          subcategory: form.subcategory || null,
-        }),
-      })
+      const buildData = (includeOptional = true) => {
+        // Calculate the base price (lowest variant price or standard price)
+        let basePrice = parseFloat(form.price);
+        if (form.has_variants && form.variants && form.variants.length > 0) {
+          const validVariants = form.variants.filter(v => v.name && v.price);
+          if (validVariants.length > 0) {
+            basePrice = Math.min(...validVariants.map(v => parseFloat(v.price)));
+          }
+        }
+        
+        return {
+          name: form.name.trim(),
+          description: form.description || null,
+          price: basePrice, // Always set to lowest price (variant or standard)
+          category: form.category,
+          stock: parseInt(form.stock) || 0,
+          images: form.images.filter(Boolean),
+          tags: form.tags || [],
+          size: form.size || null,
+          hsn_code: form.hsn_code || '32089090',
+          usage_steps: form.usageSteps && form.usageSteps.length > 0 ? form.usageSteps : [],
+          social_media_links: form.social_media_links || { instagram: null, facebook: null, youtube: null },
+          has_variants: form.has_variants || false,
+          variants: form.has_variants && form.variants && form.variants.length > 0 
+            ? form.variants.filter(v => v.name && v.price) // Only save complete variants
+            : [],
+          sku: form.sku || null, // Always include SKU - required for image uploads
+          ...(includeOptional && {
+            original_price:  form.original_price  ? parseFloat(form.original_price)  : null,
+            wholesale_price: form.wholesale_price ? parseFloat(form.wholesale_price) : null,
+            dealer_price:    form.dealer_price    ? parseFloat(form.dealer_price)    : null,
+            custom_id: form.custom_id || null,
+            display_product_id: form.display_product_id || null,
+            brand: form.brand || null,
+            colour: form.colour || null,
+            finish: form.finish || null,
+            gtin_ean: form.gtin_ean || null,
+            internal_barcode: form.internal_barcode || null,
+            barcode_type: form.barcode_type || 'Code 128',
+            mrp: form.mrp ? parseFloat(form.mrp) : null,
+            status: form.status || 'Active',
+            tech_details_title: form.techDetailsTitle || null,
+            tech_details_description: form.techDetailsDescription || null,
+            subcategory_id: form.subcategory_id || null,
+            subcategory: form.subcategory || null,
+          }),
+        };
+      }
 
       let productId = form.id
 
@@ -797,71 +1273,222 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
             {/* ── BASIC TAB ── */}
             {activeTab === 'basic' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Has Variants Toggle - ALWAYS SHOWN AT TOP */}
+                <div style={{ marginBottom: 8 }}>
+                  <label style={{ ...S.label, marginBottom: 12, display: 'block' }}>
+                    Does this product have size variants? *
+                  </label>
+                  <div style={{ display: 'flex', gap: 12 }}>
+                    <button
+                      type="button"
+                      onClick={() => setField('has_variants', false)}
+                      style={{
+                        padding: '10px 24px',
+                        borderRadius: 6,
+                        border: form.has_variants === false ? '2px solid #000' : '1px solid #ddd',
+                        background: form.has_variants === false ? '#000' : '#fff',
+                        color: form.has_variants === false ? '#fff' : '#000',
+                        fontSize: '0.95rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        transition: 'all 0.2s'
+                      }}
+                    >
+                      No
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setField('has_variants', true)}
+                      style={{
+                        padding: '10px 24px',
+                        borderRadius: 6,
+                        border: form.has_variants === true ? '2px solid #000' : '1px solid #ddd',
+                        background: form.has_variants === true ? '#000' : '#fff',
+                        color: form.has_variants === true ? '#fff' : '#000',
+                        fontSize: '0.95rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        transition: 'all 0.2s'
+                      }}
+                    >
+                      Yes
+                    </button>
+                  </div>
+                </div>
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  {/* Product ID - Display for existing products, show "Auto-generated" for new */}
-                  <div>
-                    <label style={S.label}>Product ID {!form.id && <span style={{ color: '#888', fontWeight: 400 }}>(Auto-generated on save)</span>}</label>
-                    <input 
-                      style={{ ...S.input, background: '#F5F5F5', cursor: 'not-allowed' }} 
-                      value={form.display_product_id || (form.id ? form.id : 'Will be auto-generated')} 
-                      readOnly 
-                      disabled 
-                    />
-                  </div>
-                  <div>
-                    <label style={S.label}>Product Name *</label>
-                    <input style={S.input} value={form.name} onChange={e => setField('name', e.target.value)} placeholder="e.g. Pearl Blue Metallic" required />
-                  </div>
-                  <div>
-                    <label style={S.label}>Price (₹) * <span style={{ color: '#888', fontWeight: 400 }}>(normal user price)</span></label>
-                    <input style={S.input} type="number" min="0" step="0.01" value={form.price} onChange={e => setField('price', e.target.value)} placeholder="999" required />
-                  </div>
-                  <div>
-                    <label style={S.label}>Original Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(crossed out for discount)</span></label>
-                    <input style={S.input} type="number" min="0" step="0.01" value={form.original_price} onChange={e => setField('original_price', e.target.value)} placeholder="1299 (optional)" />
-                  </div>
-                  <div>
-                    <label style={S.label}>Wholesale Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(for wholesalers)</span></label>
-                    <input style={S.input} type="number" min="0" step="0.01" value={form.wholesale_price} onChange={e => setField('wholesale_price', e.target.value)} placeholder="e.g. 750" />
-                  </div>
-                  <div>
-                    <label style={S.label}>Dealer Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(for dealers)</span></label>
-                    <input style={S.input} type="number" min="0" step="0.01" value={form.dealer_price} onChange={e => setField('dealer_price', e.target.value)} placeholder="e.g. 650" />
-                  </div>
-                  <div>
-                    <label style={S.label}>Category *</label>
-                    <select style={S.input} value={form.category} onChange={e => { setField('category', e.target.value); setField('subcategory_id', '') }}>
-                      {categories.map(c => <option key={c} value={c}>{c}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label style={S.label}>Subcategory</label>
-                    <select style={S.input} value={form.subcategory_id || ''} onChange={e => {
-                      const sub = subcategoriesForCategory.find(s => s.id === e.target.value)
-                      setField('subcategory_id', e.target.value)
-                      setField('subcategory', sub?.name || '')
-                    }}>
-                      <option value="">— No Subcategory —</option>
-                      {subcategoriesForCategory.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </select>
-                    {subcategoriesForCategory.length === 0 && form.category && (
-                      <p style={{ fontSize: '0.6875rem', color: '#AAA', fontFamily: "'Inter', sans-serif", margin: '4px 0 0' }}>
-                        No subcategories for this category yet. Add them in Admin → Subcategories.
-                      </p>
-                    )}
-                  </div>
-                  <div>
-                    <label style={S.label}>Stock Quantity</label>
-                    <input style={S.input} type="number" min="0" value={form.stock} onChange={e => setField('stock', e.target.value)} placeholder="10" />
-                  </div>
-                  <div>
-                    <label style={S.label}>SKU / Custom ID</label>
-                    <input style={S.input} value={form.custom_id} onChange={e => setField('custom_id', e.target.value)} placeholder="KK-001" />
-                  </div>
-                  <div>
-                    <label style={S.label}>Size/Variants (comma-separated)</label>
-                    <input style={S.input} value={form.size} onChange={e => setField('size', e.target.value)} placeholder="50ml, 100ml, 250ml" />
-                  </div>
+                  {/* Only show fields after has_variants is selected */}
+                  {form.has_variants !== undefined && form.has_variants !== null && (
+                    <>
+                      {/* Product ID - Auto-generated from category code + SKU */}
+                      <div style={{ gridColumn: '1 / -1' }}>
+                        <label style={S.label}>
+                          Product ID <span style={{ color: '#888', fontWeight: 400 }}>(Auto-generated)</span>
+                        </label>
+                        {form.display_product_id ? (
+                          <div style={{ 
+                            padding: '12px 16px', 
+                            background: '#F0FDF4', 
+                            border: '2px solid #86EFAC', 
+                            borderRadius: 8, 
+                            fontFamily: "'Courier New', monospace", 
+                            fontSize: '1.125rem', 
+                            fontWeight: 700, 
+                            color: '#16A34A',
+                            textAlign: 'center',
+                            letterSpacing: '0.05em'
+                          }}>
+                            {form.display_product_id}
+                          </div>
+                        ) : (
+                          <div style={{ 
+                            padding: '12px 16px', 
+                            background: '#FFF9E6', 
+                            border: '1px dashed #FDE68A', 
+                            borderRadius: 8, 
+                            fontSize: '0.8125rem', 
+                            color: '#92400E',
+                            textAlign: 'center',
+                            fontFamily: "'Inter', sans-serif"
+                          }}>
+                            {!form.category ? 'Select a category first' : 'SKU will auto-generate when you select a subcategory or save'}
+                          </div>
+                        )}
+                        <div style={{ fontSize: '0.6875rem', color: '#888', marginTop: 6, fontFamily: "'Inter', sans-serif", textAlign: 'center' }}>
+                          Format: <strong>CATEGORY_CODE-SKU</strong> (e.g., XK-HX-001)
+                        </div>
+                      </div>
+                      <div>
+                        <label style={S.label}>Product Name *</label>
+                        <input style={S.input} value={form.name} onChange={e => setField('name', e.target.value)} placeholder="e.g. Pearl Blue Metallic" required />
+                      </div>
+                    </>
+                  )}
+                  
+                  {/* Standard Pricing - Only show when variants are disabled */}
+                  {form.has_variants !== undefined && form.has_variants !== null && !form.has_variants && (
+                    <>
+                      <div>
+                        <label style={S.label}>Price (₹) * <span style={{ color: '#888', fontWeight: 400 }}>(normal user price)</span></label>
+                        <input style={S.input} type="number" min="0" step="0.01" value={form.price} onChange={e => setField('price', e.target.value)} placeholder="999" required />
+                      </div>
+                      <div>
+                        <label style={S.label}>Original Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(crossed out for discount)</span></label>
+                        <input style={S.input} type="number" min="0" step="0.01" value={form.original_price} onChange={e => setField('original_price', e.target.value)} placeholder="1299 (optional)" />
+                      </div>
+                      <div>
+                        <label style={S.label}>Wholesale Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(for wholesalers)</span></label>
+                        <input style={S.input} type="number" min="0" step="0.01" value={form.wholesale_price} onChange={e => setField('wholesale_price', e.target.value)} placeholder="e.g. 750" />
+                      </div>
+                      <div>
+                        <label style={S.label}>Dealer Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(for dealers)</span></label>
+                        <input style={S.input} type="number" min="0" step="0.01" value={form.dealer_price} onChange={e => setField('dealer_price', e.target.value)} placeholder="e.g. 650" />
+                      </div>
+                    </>
+                  )}
+                  
+                  {form.has_variants !== undefined && form.has_variants !== null && (
+                    <>
+                      <div>
+                        <label style={S.label}>Category *</label>
+                        <select style={S.input} value={form.category} onChange={e => { setField('category', e.target.value); setField('subcategory_id', '') }}>
+                          {categories.map(c => <option key={c.name} value={c.name}>{c.name} {c.category_code && `(${c.category_code})`}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label style={S.label}>Subcategory</label>
+                        <select style={S.input} value={form.subcategory_id || ''} onChange={e => {
+                          const sub = subcategoriesForCategory.find(s => s.id === e.target.value)
+                          setField('subcategory_id', e.target.value)
+                          setField('subcategory', sub?.name || '')
+                        }}>
+                          <option value="">— No Subcategory —</option>
+                          {subcategoriesForCategory.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </select>
+                        {subcategoriesForCategory.length === 0 && form.category && (
+                          <p style={{ fontSize: '0.6875rem', color: '#AAA', fontFamily: "'Inter', sans-serif", margin: '4px 0 0' }}>
+                            No subcategories for this category yet. Add them in Admin → Subcategories.
+                          </p>
+                        )}
+                      </div>
+                      <div>
+                        <label style={S.label}>Stock Quantity</label>
+                        <input style={S.input} type="number" min="0" value={form.stock} onChange={e => setField('stock', e.target.value)} placeholder="10" />
+                      </div>
+                      <div>
+                        <label style={S.label}>
+                          SKU / Custom ID <span style={{ color: '#888', fontWeight: 400 }}>(auto-generated, or enter custom)</span>
+                        </label>
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                          <input 
+                            style={{ ...S.input, flex: 1 }} 
+                            value={form.custom_id} 
+                            onChange={e => setField('custom_id', e.target.value)} 
+                            placeholder="Auto-generates from subcategory (or enter custom)"
+                          />
+                          {form.id && (form.subcategory_id || form.category) && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const newSKU = await generateSKU(form.subcategory_id, form.category)
+                                if (newSKU) {
+                                  setField('custom_id', newSKU)
+                                  toast.success('SKU regenerated!')
+                                }
+                              }}
+                              style={{
+                                padding: '8px 12px',
+                                background: '#2563EB',
+                                color: '#FFF',
+                                border: 'none',
+                                borderRadius: 6,
+                                fontSize: '0.75rem',
+                                cursor: 'pointer',
+                                fontWeight: 600,
+                                whiteSpace: 'nowrap'
+                              }}
+                            >
+                              🔄 Regenerate
+                            </button>
+                          )}
+                        </div>
+                        {form.custom_id && form.category && (
+                          <div style={{ fontSize: '0.6875rem', color: '#16A34A', marginTop: 4, fontFamily: "'Inter', sans-serif" }}>
+                            ✓ Product ID will be: <strong style={{ fontFamily: "'Courier New', monospace" }}>
+                              {generateProductId(form.category, form.custom_id) || 'N/A'}
+                            </strong>
+                          </div>
+                        )}
+                        {!form.custom_id && form.category && (
+                          <div style={{ fontSize: '0.6875rem', color: '#2563EB', marginTop: 4, fontFamily: "'Inter', sans-serif" }}>
+                            💡 Select a subcategory to auto-generate SKU, or type manually
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* Variant Pricing Message - Show when variants are enabled */}
+                      {form.has_variants === true && (
+                        <div style={{ gridColumn: '1 / -1', padding: '16px', background: '#E0F2FE', border: '1px solid #BAE6FD', borderRadius: 8, textAlign: 'center', marginTop: 8 }}>
+                          <p style={{ fontSize: '0.875rem', color: '#0369A1', fontFamily: "'Inter', sans-serif", margin: 0, fontWeight: 600 }}>
+                            ℹ️ Variant-based pricing is enabled.
+                          </p>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+                
+                {/* Variants Editor - Place outside grid, before inventory */}
+                {form.has_variants === true && (
+                  <VariantsEditor
+                    variants={form.variants}
+                    hasVariants={form.has_variants}
+                    onChange={(key, val) => setField(key, val)}
+                  />
+                )}
+                
+                {form.has_variants !== undefined && form.has_variants !== null && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
                   
                   {/* NEW INVENTORY FIELDS */}
                   <div style={{ gridColumn: '1 / -1', marginTop: 8, padding: '12px 16px', background: '#F8F8F8', borderRadius: 8 }}>
@@ -1042,6 +1669,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                     />
                   </div>
                 </div>
+                )}
               </div>
             )}
 
@@ -1132,6 +1760,10 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                   numSteps={form.numSteps}
                   onChange={(key, val) => setField(key, val)}
                 />
+                <SocialMediaLinksEditor
+                  socialMediaLinks={form.social_media_links}
+                  onChange={(key, val) => setField(key, val)}
+                />
               </>
             )}
           </div>
@@ -1198,6 +1830,7 @@ function ProductsTab({ products, categories, onRefresh }) {
       techDetailsDescription: product.tech_details_description || '',
       usageSteps: usageSteps,
       numSteps: numSteps,
+      social_media_links: product.social_media_links || { instagram: '', facebook: '', youtube: '' },
     })
     setShowForm(true)
   }
@@ -1255,7 +1888,7 @@ function ProductsTab({ products, categories, onRefresh }) {
           style={{ padding: '8px 12px', border: '1px solid #E0E0E0', borderRadius: 7, fontSize: '0.8125rem', fontFamily: "'Inter', sans-serif", color: '#000000', background: '#FFFFFF', cursor: 'pointer', outline: 'none' }}
         >
           <option value="">All Categories</option>
-          {categories.map(c => <option key={c} value={c}>{c}</option>)}
+          {categories.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
         </select>
         {selected.size > 0 && (
           <button
@@ -1289,14 +1922,14 @@ function ProductsTab({ products, categories, onRefresh }) {
                     style={{ cursor: 'pointer', width: 15, height: 15, accentColor: '#CA2A31' }}
                   />
                 </th>
-                {['Product', 'Category', 'Price', 'Stock', ''].map(h => (
+                {['Product', 'Category', 'Subcategory', 'Price', 'Stock', ''].map(h => (
                   <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '0.6875rem', fontWeight: 700, color: '#999999', fontFamily: "'Inter', sans-serif", letterSpacing: '0.08em', textTransform: 'uppercase', borderBottom: '1px solid #F0F0F0' }}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
-                <tr><td colSpan={6} style={{ padding: '48px', textAlign: 'center', color: '#AAAAAA', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem' }}>
+                <tr><td colSpan={7} style={{ padding: '48px', textAlign: 'center', color: '#AAAAAA', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem' }}>
                   {search || catFilter ? 'No products match your search.' : 'No products yet. Add your first product.'}
                 </td></tr>
               ) : filtered.map(p => (
@@ -1321,11 +1954,25 @@ function ProductsTab({ products, categories, onRefresh }) {
                       )}
                       <div>
                         <p style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#000000', fontFamily: "'Inter', sans-serif", margin: 0 }}>{p.name}</p>
-                        {p.custom_id && <p style={{ fontSize: '0.6875rem', color: '#AAAAAA', fontFamily: "'Inter', sans-serif", margin: 0 }}>SKU: {p.custom_id}</p>}
+                        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 2 }}>
+                          {p.display_product_id && (
+                            <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#CA2A31', fontFamily: "'Courier New', monospace", background: '#FFF0F0', padding: '1px 6px', borderRadius: 4 }}>
+                              {p.display_product_id}
+                            </span>
+                          )}
+                          {p.custom_id && (
+                            <span style={{ fontSize: '0.6875rem', color: '#888888', fontFamily: "'Inter', sans-serif" }}>
+                              SKU: {p.custom_id}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </td>
                   <td style={{ padding: '12px 16px', fontSize: '0.8125rem', color: '#555555', fontFamily: "'Inter', sans-serif" }}>{p.category}</td>
+                  <td style={{ padding: '12px 16px', fontSize: '0.75rem', color: '#777777', fontFamily: "'Inter', sans-serif" }}>
+                    {p.subcategory || <span style={{ color: '#BBBBBB', fontStyle: 'italic' }}>—</span>}
+                  </td>
                   <td style={{ padding: '12px 16px', fontSize: '0.8125rem', fontWeight: 700, color: '#000000', fontFamily: "'Inter', sans-serif" }}>
                     ₹{Number(p.price).toLocaleString('en-IN')}
                     {p.original_price && p.original_price > p.price && (
@@ -1391,11 +2038,11 @@ export default function AdminProductsPage() {
     const [prodsRes, ordersRes, catsRes] = await Promise.all([
       supabase.from('products').select('*').order('created_at', { ascending: false }),
       supabase.from('orders').select('*, order_items(*, products(name, images, price))').order('created_at', { ascending: false }),
-      supabase.from('categories').select('name').eq('is_active', true).order('sort_order'),
+      supabase.from('categories').select('id, name, slug, category_code, is_active, sort_order').eq('is_active', true).order('sort_order'),
     ])
     if (prodsRes.data) setProducts(prodsRes.data)
     if (ordersRes.data) setOrders(ordersRes.data)
-    if (catsRes.data?.length) setCategories(catsRes.data.map(c => c.name))
+    if (catsRes.data?.length) setCategories(catsRes.data)
     setLoading(false)
   }
 

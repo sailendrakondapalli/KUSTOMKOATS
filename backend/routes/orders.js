@@ -149,6 +149,23 @@ router.post('/',
     try {
       const { items, shipping_address, payment_method, promo_code } = req.body;
 
+      // Generate custom order ID
+      const { data: lastOrder } = await supabase
+        .from('orders')
+        .select('display_order_id')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .single();
+
+      let orderNumber = 1;
+      if (lastOrder && lastOrder.display_order_id) {
+        const match = lastOrder.display_order_id.match(/KK-OI-(\d+)/);
+        if (match) {
+          orderNumber = parseInt(match[1]) + 1;
+        }
+      }
+      const display_order_id = `KK-OI-${String(orderNumber).padStart(3, '0')}`;
+
       // Calculate total
       let total = items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
 
@@ -190,7 +207,8 @@ router.post('/',
           shipping_address,
           payment_method,
           status: 'pending',
-          promo_code: promo_code || null
+          promo_code: promo_code || null,
+          display_order_id
         }])
         .select()
         .single();

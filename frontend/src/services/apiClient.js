@@ -179,7 +179,7 @@ export const ordersAPI = {
 
 // Wholesale API
 export const wholesaleAPI = {
-  submit: (applicationData) => apiCall('/wholesale', {
+  submit: (applicationData) => apiCall('/wholesale/apply', {
     method: 'POST',
     body: JSON.stringify(applicationData),
   }),
@@ -196,9 +196,9 @@ export const wholesaleAPI = {
 
 // Promo API
 export const promoAPI = {
-  validate: (code, cart_total = 0) => apiCall('/promo/validate', {
+  validate: (code, cart_total = 0, user_id = null) => apiCall('/promo/validate', {
     method: 'POST',
-    body: JSON.stringify({ code, cart_total }),
+    body: JSON.stringify({ code, cart_total, user_id }),
   }),
   
   getAll: () => apiCall('/promo'),

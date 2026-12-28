@@ -436,15 +436,12 @@ function ProductLabel({ product }) {
 
   return (
     <div className="border-2 border-gray-300 rounded-lg p-4 page-break-inside-avoid">
-      <div className="text-center mb-4">
-        <h3 className="text-lg font-bold text-black">{product.name}</h3>
-        <p className="text-sm text-gray-600">SKU: {product.custom_id || product.id}</p>
-        <p className="text-sm text-gray-600">{formatINR(product.price)}</p>
-      </div>
-
       <div className="grid grid-cols-2 gap-4">
         {/* QR Code */}
         <div className="text-center">
+          <h3 className="text-base font-bold text-black mb-1">{product.name}</h3>
+          <p className="text-sm text-gray-600 mb-1">SKU: {product.custom_id || product.id}</p>
+          <p className="text-sm text-gray-600 mb-2">{formatINR(product.price)}</p>
           <p className="text-xs text-gray-600 mb-2 font-semibold">QR CODE</p>
           {qrCodeURL && (
             <img src={qrCodeURL} alt="QR Code" className="w-32 h-32 mx-auto" />
@@ -453,6 +450,9 @@ function ProductLabel({ product }) {
 
         {/* Barcode */}
         <div className="text-center">
+          <h3 className="text-base font-bold text-black mb-1">{product.name}</h3>
+          <p className="text-sm text-gray-600 mb-1">SKU: {product.custom_id || product.id}</p>
+          <p className="text-sm text-gray-600 mb-2">{formatINR(product.price)}</p>
           <p className="text-xs text-gray-600 mb-2 font-semibold">BARCODE</p>
           <div className="flex items-center justify-center">
             <BarcodeComponent

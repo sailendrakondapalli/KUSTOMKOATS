@@ -132,11 +132,11 @@ export default function Navbar() {
   }
 
   const navStyle = {
-    position: "fixed",
+    position: "sticky",
     top: 0,
     left: 0,
     right: 0,
-    background: scrolled ? "#000000" : "transparent",
+    background: "#000000",
     backdropFilter: scrolled ? "none" : "none",
     boxShadow: scrolled ? "0 2px 12px rgba(0,0,0,0.3)" : "none",
     transition: "background 0.4s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
@@ -164,14 +164,7 @@ export default function Navbar() {
         { to: "/wholesale/application", label: "Become a Wholesaler" },
       ]
     },
-    { 
-      label: "ABOUT",
-      submenu: [
-        { to: "/about/story", label: "Our Story" },
-        { to: "/about/philosophy", label: "Our Philosophy" },
-        { to: "/about/why-kustom-koats", label: "Why Kustom Koats" },
-      ]
-    },
+    { to: "/about", label: "ABOUT" },
     { to: "/contact", label: "CONTACT" },
   ]
 
@@ -340,15 +333,15 @@ export default function Navbar() {
 
   return (
     <>
-      <nav className="w-full h-20 flex items-center gap-2 sm:gap-6 px-4 sm:px-6 lg:px-[7%]" style={{ ...navStyle, zIndex: 1000, boxSizing: 'border-box', width: '100%', overflow: 'visible' }}>
+      <nav className="w-full h-20 flex-shrink-0 flex items-center gap-1 sm:gap-3 lg:gap-4 px-3 sm:px-4 lg:px-6 xl:px-[5%]" style={{ ...navStyle, zIndex: 1000, boxSizing: 'border-box', maxWidth: '100vw', overflow: 'visible' }}>
 
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-3 flex-shrink-0 group" onClick={closeAll} style={{ minWidth: '120px', maxWidth: '220px' }}>
+        <Link to="/" className="flex items-center gap-3 flex-shrink-0 group" onClick={closeAll} style={{ minWidth: '100px', maxWidth: '180px' }}>
           <img 
             src="/logo.png" 
             alt="Kustom Koats" 
             style={{ 
-              width: '205px', maxWidth: '205px', height: 'auto',
+              width: '180px', maxWidth: '180px', height: 'auto',
               objectFit: 'contain', filter: 'brightness(0) invert(1)',
               transition: 'transform 0.3s', display: 'block'
             }}
@@ -358,7 +351,7 @@ export default function Navbar() {
 
           {/* Desktop Navigation */}
           {!isOnAdminPanel && (
-            <div className="hidden lg:flex items-center gap-1 flex-1 justify-center">
+            <div className="hidden lg:flex items-center gap-0 flex-1 justify-center">
               {navLinks.map(item => (
                 item.submenu ? (
                   <div 
@@ -368,7 +361,7 @@ export default function Navbar() {
                     onMouseLeave={() => setActiveDropdown(null)}
                   >
                     <button
-                      className="px-5 h-10 flex items-center text-[0.875rem] font-medium tracking-wide transition-colors duration-300 relative"
+                      className="px-3 h-10 flex items-center text-[0.875rem] font-medium tracking-wide transition-colors duration-300 relative"
                       style={{ fontFamily: "'Inter', sans-serif", color: textColor }}
                     >
                       {item.label}
@@ -394,7 +387,7 @@ export default function Navbar() {
                   </div>
                 ) : (
                   <Link key={item.to} to={item.to} onClick={closeAll}
-                    className="px-5 h-10 flex items-center text-[0.875rem] font-medium tracking-wide transition-colors duration-300 relative group"
+                    className="px-3 h-10 flex items-center text-[0.875rem] font-medium tracking-wide transition-colors duration-300 relative group"
                     style={{ fontFamily: "'Inter', sans-serif", color: textColor }}>
                     {item.label}
                     <span className="absolute bottom-0 left-1/2 h-0.5 bg-[#CA2A31] transition-all duration-300 ease-out w-0 group-hover:w-full group-hover:left-0" />
@@ -405,7 +398,7 @@ export default function Navbar() {
           )}
 
           {/* Desktop Search */}
-          <div ref={searchRef} className="hidden lg:block relative w-72 ml-auto">
+          <div ref={searchRef} className="hidden lg:block relative w-56 ml-auto">
             <form onSubmit={handleSearch} className="relative">
               <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "rgba(255,255,255,0.6)" }} />
               <input
@@ -443,7 +436,7 @@ export default function Navbar() {
           </div>
 
           {/* Right side — Desktop: all icons | Mobile: cart only */}
-          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0 ml-auto lg:ml-0" style={{ minWidth: 'fit-content' }}>
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0 ml-auto lg:ml-2" style={{ minWidth: 'fit-content', paddingRight: '4px' }}>
             {!isOnAdminPanel && (
               <>
                 <Link to="/wishlist" className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center hover:text-[#CA2A31] transition-colors duration-300 flex-shrink-0" title="Wishlist" style={{ color: textColor }}>

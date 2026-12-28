@@ -19,7 +19,7 @@ const upload = multer({
   },
 });
 
-// POST /api/ftp/upload - Upload an image to Hostinger via FTP
+// POST /api/ftp/upload - Upload an image to Hostinger via FTP (with Supabase fallback)
 router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
@@ -46,16 +46,53 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
       uploadFolder = `products/${categoryId}/${subcategoryId}/${skuFolder}/${productId}`;
     }
 
-    const publicUrl = await uploadToHostinger(req.file.buffer, uploadFolder, filename);
+    // Try FTP upload first
+    try {
+      const publicUrl = await uploadToHostinger(req.file.buffer, uploadFolder, filename);
+      return res.json({
+        success: true,
+        url: publicUrl,
+        filename,
+        folder: uploadFolder,
+        storage: 'ftp'
+      });
+    } catch (ftpError) {
+      console.warn('[FTP Upload Failed] Falling back to Supabase storage:', ftpError.message);
+      
+      // Fall back to Supabase storage
+      const { supabase } = await import('../config/supabase.js');
+      const bucket = 'product-images'; // Using existing Supabase bucket
+      const filePath = `${uploadFolder}/${filename}`;
+      
+      const { data: uploadData, error: uploadError } = await supabase.storage
+        .from(bucket)
+        .upload(filePath, req.file.buffer, {
+          contentType: req.file.mimetype,
+          cacheControl: '3600',
+          upsert: false
+        });
 
-    res.json({
-      success: true,
-      url: publicUrl,
-      filename,
-      folder: uploadFolder,
-    });
+      if (uploadError) {
+        throw new Error(`Both FTP and Supabase upload failed: ${uploadError.message}`);
+      }
+
+      // Get public URL
+      const { data: { publicUrl } } = supabase.storage
+        .from(bucket)
+        .getPublicUrl(filePath);
+
+      console.log('[Supabase Storage] Uploaded successfully:', publicUrl);
+
+      return res.json({
+        success: true,
+        url: publicUrl,
+        filename,
+        folder: uploadFolder,
+        storage: 'supabase'
+      });
+    }
   } catch (err) {
-    console.error('[FTP Upload Error]', err);
+    console.error('[Upload Error]', err);
     res.status(500).json({ error: 'Upload failed', message: err.message });
   }
 });

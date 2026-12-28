@@ -7,7 +7,7 @@ import toast from 'react-hot-toast'
 
 const DEFAULT_CATEGORIES = ['Accessories']
 
-const emptyForm = () => ({ name: '', slug: '', description: '', image_url: '', sort_order: 0, is_active: true })
+const emptyForm = () => ({ name: '', slug: '', description: '', image_url: '', category_code: '', sort_order: 0, is_active: true })
 
 export default function AdminCategoriesPage() {
   const [categories, setCategories] = useState([])
@@ -56,6 +56,15 @@ export default function AdminCategoriesPage() {
   const handleSave = async (e) => {
     e.preventDefault()
     if (!form.name.trim()) return toast.error('Category name is required')
+    
+    // Validate category code if provided
+    if (form.category_code && form.category_code.trim()) {
+      const code = form.category_code.trim().toUpperCase()
+      if (!/^[A-Z0-9]{1,10}$/.test(code)) {
+        return toast.error('Category code must be 1-10 uppercase letters/numbers only (e.g., XK, XW, AC)')
+      }
+    }
+    
     setSaving(true)
     try {
       const payload = {
@@ -63,6 +72,7 @@ export default function AdminCategoriesPage() {
         slug: form.slug.trim() || form.name.trim().toLowerCase().replace(/\s+/g, '-'),
         description: form.description || null,
         image_url: form.image_url || null,
+        category_code: form.category_code?.trim().toUpperCase() || null,
         sort_order: parseInt(form.sort_order) || 0,
         is_active: form.is_active !== false,
       }
@@ -187,7 +197,7 @@ export default function AdminCategoriesPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#FAFAFA', borderBottom: '1px solid #F0F0F0' }}>
-                  {['Category', 'Slug', 'Sort Order', 'Status', ''].map(h => (
+                  {['Category', 'Code', 'Slug', 'Sort Order', 'Status', ''].map(h => (
                     <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '0.6875rem', fontWeight: 700, color: '#999999', fontFamily: "'Inter', sans-serif", letterSpacing: '0.08em', textTransform: 'uppercase' }}>{h}</th>
                   ))}
                 </tr>
@@ -211,6 +221,15 @@ export default function AdminCategoriesPage() {
                           <span style={{ fontSize: '0.625rem', color: '#888888', background: '#F5F5F5', padding: '1px 6px', borderRadius: 999, fontFamily: "'Inter', sans-serif" }}>default</span>
                         )}
                       </div>
+                    </td>
+                    <td style={{ padding: '12px 16px' }}>
+                      {cat.category_code ? (
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#CA2A31', background: '#FFF0F0', padding: '3px 8px', borderRadius: 5, fontFamily: "'Courier New', monospace" }}>
+                          {cat.category_code}
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '0.75rem', color: '#CCCCCC', fontFamily: "'Inter', sans-serif" }}>—</span>
+                      )}
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '0.8125rem', color: '#888888', fontFamily: "'Inter', sans-serif" }}>{cat.slug || '—'}</td>
                     <td style={{ padding: '12px 16px', fontSize: '0.8125rem', color: '#555555', fontFamily: "'Inter', sans-serif" }}>{cat.sort_order ?? 0}</td>
@@ -238,7 +257,7 @@ export default function AdminCategoriesPage() {
                   </tr>
                 ))}
                 {categories.length === 0 && (
-                  <tr><td colSpan={5} style={{ padding: 48, textAlign: 'center', color: '#AAAAAA', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem' }}>
+                  <tr><td colSpan={6} style={{ padding: 48, textAlign: 'center', color: '#AAAAAA', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem' }}>
                     No categories yet. Add one above.
                   </td></tr>
                 )}
@@ -262,6 +281,21 @@ export default function AdminCategoriesPage() {
                   <div>
                     <label style={S.label}>Category Name *</label>
                     <input style={S.input} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Clearcoats" required />
+                  </div>
+                  <div>
+                    <label style={S.label}>Category Code *</label>
+                    <input 
+                      style={{ ...S.input, fontFamily: "'Courier New', monospace", fontWeight: 600, textTransform: 'uppercase' }} 
+                      value={form.category_code || ''} 
+                      onChange={e => setForm(f => ({ ...f, category_code: e.target.value.toUpperCase() }))} 
+                      placeholder="e.g. XK, XW, AC (1-10 chars)" 
+                      maxLength={10}
+                      pattern="[A-Z0-9]{1,10}"
+                      title="1-10 uppercase letters/numbers only"
+                    />
+                    <div style={{ fontSize: '0.6875rem', color: '#888', marginTop: 4, fontFamily: "'Inter', sans-serif" }}>
+                      Used for auto-generating Product IDs. Example: If code is <strong>XK</strong> and SKU is <strong>HX-001</strong>, Product ID will be <strong style={{ color: '#CA2A31' }}>XK-HX-001</strong>
+                    </div>
                   </div>
                   <div>
                     <label style={S.label}>URL Slug</label>

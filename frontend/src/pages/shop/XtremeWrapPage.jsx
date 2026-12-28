@@ -5,6 +5,7 @@ import { ArrowLeft, Shield, Zap, Award, Droplets } from "lucide-react"
 import { fetchProducts } from "../../services/productService"
 import ProductCard from "../../components/ProductCard"
 import SkeletonCard from "../../components/SkeletonCard"
+import PageBanner from "../../components/PageBanner"
 
 export default function XtremeWrapPage() {
   const [products, setProducts] = useState([])
@@ -31,8 +32,8 @@ export default function XtremeWrapPage() {
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
-        {/* Hero */}
-        <section className="relative py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
+        <PageBanner pageIdentifier="category-xtreme-wrap" fallback={
+          <section className="relative py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
           <div className="max-w-7xl mx-auto">
             <Link 
               to="/"
@@ -57,7 +58,8 @@ export default function XtremeWrapPage() {
               Professional grade vinyl wraps with pearl finishes for complete vehicle transformations. Removable, durable, and stunning.
             </p>
           </div>
-        </section>
+          </section>
+        } />
 
         {/* Products Section */}
         <section className="py-20 px-6 lg:px-12 xl:px-20">

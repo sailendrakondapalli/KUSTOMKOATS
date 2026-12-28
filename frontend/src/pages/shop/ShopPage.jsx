@@ -5,6 +5,7 @@ import { ArrowLeft, SlidersHorizontal } from "lucide-react"
 import { fetchProducts } from "../../services/productService"
 import ProductCard from "../../components/ProductCard"
 import SkeletonCard from "../../components/SkeletonCard"
+import PageBanner from "../../components/PageBanner"
 
 export default function ShopPage() {
   const [products, setProducts] = useState([])
@@ -46,7 +47,7 @@ export default function ShopPage() {
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
-        {/* Hero */}
+        <PageBanner pageIdentifier="shop" fallback={
         <section className="relative py-16 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
           <div className="max-w-7xl mx-auto">
             <Link 
@@ -73,6 +74,7 @@ export default function ShopPage() {
             </p>
           </div>
         </section>
+        } />
 
         {/* Filters & Products */}
         <section className="py-12 px-6 lg:px-12 xl:px-20">

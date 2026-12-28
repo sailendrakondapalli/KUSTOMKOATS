@@ -29,6 +29,7 @@ import emailRoutes from './routes/emails.js';
 import productMediaRoutes from './routes/productMedia.js';
 import paymentNotificationsRoutes from './routes/paymentNotifications.js';
 import paymentRoutes from './routes/payment.js';
+import pageBannersRoutes from './src/routes/pageBanners.js';
 
 // Load environment variables
 dotenv.config();
@@ -48,6 +49,8 @@ app.use(helmet({
 const allowedOrigins = [
   'http://localhost:5173',
   'http://localhost:5174',
+  'http://127.0.0.1:5175',
+  'http://localhost:5175',
   'https://www.kustomkoats.in',
   'https://kustomkoats.in',
   'https://kustomkoats.vercel.app',
@@ -129,11 +132,13 @@ app.use('/api/emails', emailRoutes);
 app.use('/api/product-media', productMediaRoutes);
 app.use('/api/internal/notifications', paymentNotificationsRoutes);
 app.use('/api/payment', paymentRoutes);
+app.use('/api/page-banners', pageBannersRoutes);
 console.log('[SERVER] ✅ FTP routes registered at /api/ftp');
 console.log('[SERVER] ✅ Email routes registered at /api/emails');
 console.log('[SERVER] ✅ Product media routes registered at /api/product-media');
 console.log('[SERVER] ✅ Payment notification routes registered at /api/internal/notifications');
 console.log('[SERVER] ✅ Payment routes registered at /api/payment');
+console.log('[SERVER] ✅ Page banners routes registered at /api/page-banners');
 
 // 404 handler
 app.use((req, res) => {
@@ -159,14 +164,18 @@ app.listen(PORT, () => {
 ╚═══════════════════════════════════════════════╝
   `);
 
-  // Start email queue processor
-  import('./src/services/emailQueueProcessor.js')
-    .then(({ startEmailQueueProcessor }) => {
-      startEmailQueueProcessor(60000); // Process every 60 seconds
-    })
-    .catch(err => {
-      console.error('❌ Failed to start email queue processor:', err);
-    });
+  // Keep the worker enabled by default, but allow local runs to disable email delivery.
+  if (process.env.EMAIL_QUEUE_ENABLED !== 'false') {
+    import('./src/services/emailQueueProcessor.js')
+      .then(({ startEmailQueueProcessor }) => {
+        startEmailQueueProcessor(60000); // Process every 60 seconds
+      })
+      .catch(err => {
+        console.error('❌ Failed to start email queue processor:', err);
+      });
+  } else {
+    console.log('Email queue processor disabled (EMAIL_QUEUE_ENABLED=false)');
+  }
 });
 
 // Graceful shutdown

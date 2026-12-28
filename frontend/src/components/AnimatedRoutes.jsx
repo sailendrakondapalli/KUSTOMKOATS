@@ -60,6 +60,7 @@ const WholesalerPage = lazy(() => import('../pages/wholesale/WholesalerPage'))
 const ApplicationPage = lazy(() => import('../pages/wholesale/ApplicationPage'))
 
 // About pages
+const AboutPage = lazy(() => import('../pages/about/AboutPage'))
 const OurStoryPage = lazy(() => import('../pages/about/OurStoryPage'))
 const OurPhilosophyPage = lazy(() => import('../pages/about/OurPhilosophyPage'))
 const WhyKustomKoatsPage = lazy(() => import('../pages/about/WhyKustomKoatsPage'))
@@ -310,6 +311,15 @@ export default function AnimatedRoutes() {
         } />
         
         {/* About Routes */}
+        <Route path="/about" element={
+          <PageTransition>
+            <ErrorBoundary>
+              <Suspense fallback={<PageLoader />}>
+                <AboutPage />
+              </Suspense>
+            </ErrorBoundary>
+          </PageTransition>
+        } />
         <Route path="/about/story" element={
           <PageTransition>
             <ErrorBoundary>

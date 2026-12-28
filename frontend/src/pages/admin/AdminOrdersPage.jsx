@@ -522,6 +522,11 @@ export default function AdminOrdersPage() {
                         )}
                         <div className="flex-1">
                           <h4 className="font-medium">{item.products?.name || 'Product'}</h4>
+                          {item.products?.display_product_id && (
+                            <p className="text-xs text-red-600 font-mono font-semibold mt-1">
+                              ID: {item.products.display_product_id}
+                            </p>
+                          )}
                           <p className="text-sm text-gray-600">Quantity: {item.quantity}</p>
                         </div>
                         <div className="text-right">

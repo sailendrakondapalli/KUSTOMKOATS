@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import { ArrowRight, ChevronRight, Home } from 'lucide-react'
 import { categoriesAPI } from '../services/apiClient'
+import PageBanner from '../components/PageBanner'
 
 function CategoryHeroBanner({ banner, categoryName }) {
   const [isMobile, setIsMobile] = useState(false)
@@ -90,8 +91,7 @@ export default function CategoryPage() {
         <meta name="description" content={category.description || `Shop ${category.name} products at Kustom Koats`} />
       </Helmet>
 
-      {/* Hero Banner — dynamic if set, else default */}
-      {activeBanner ? (
+      <PageBanner pageIdentifier={`category-${categorySlug}`} fallback={activeBanner ? (
         <CategoryHeroBanner banner={activeBanner} categoryName={category.name} />
       ) : (
         <section style={{ background: '#000', minHeight: 320, position: 'relative', display: 'flex', alignItems: 'center', overflow: 'hidden' }}>
@@ -118,7 +118,7 @@ export default function CategoryPage() {
             </div>
           </div>
         </section>
-      )}
+      )} />
 
       {/* Breadcrumb under dynamic banner */}
       {activeBanner && (
@@ -164,30 +164,35 @@ export default function CategoryPage() {
             <div style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-              gap: 24,
+              gap: '32px 24px',
             }}>
               {activeSubcategories.map(sub => (
                 <Link
                   key={sub.id}
                   to={`/category/${categorySlug}/${sub.slug}`}
                   style={{ textDecoration: 'none', display: 'block' }}
+                  className="subcategory-card-link"
                 >
-                  <div style={{
-                    border: '1px solid #E5E5E5',
-                    borderRadius: 12,
-                    overflow: 'hidden',
-                    transition: 'all 0.25s',
-                    cursor: 'pointer',
-                  }}
-                    onMouseEnter={e => { e.currentTarget.style.borderColor = '#CA2A31'; e.currentTarget.style.boxShadow = '0 8px 32px rgba(202,42,49,0.12)'; e.currentTarget.style.transform = 'translateY(-3px)' }}
-                    onMouseLeave={e => { e.currentTarget.style.borderColor = '#E5E5E5'; e.currentTarget.style.boxShadow = 'none'; e.currentTarget.style.transform = 'translateY(0)' }}>
+                  <div style={{ cursor: 'pointer' }}>
                     {/* Image */}
-                    <div style={{ aspectRatio: '4/3', background: '#F5F5F5', overflow: 'hidden', position: 'relative' }}>
+                    <div style={{ 
+                      aspectRatio: '1/1', 
+                      background: '#F5F5F5', 
+                      overflow: 'hidden', 
+                      position: 'relative',
+                      borderRadius: '8px',
+                      marginBottom: '16px'
+                    }}
+                    className="subcategory-image-wrapper">
                       {sub.image_url ? (
                         <img src={sub.image_url} alt={sub.name}
-                          style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.4s' }}
-                          onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.05)'}
-                          onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+                          style={{ 
+                            width: '100%', 
+                            height: '100%', 
+                            objectFit: 'cover', 
+                            transition: 'transform 0.5s ease'
+                          }}
+                          className="subcategory-image"
                           loading="lazy" />
                       ) : (
                         <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -197,23 +202,63 @@ export default function CategoryPage() {
                     </div>
 
                     {/* Info */}
-                    <div style={{ padding: '16px 20px' }}>
-                      <h3 style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.1875rem', fontWeight: 700, color: '#000', margin: '0 0 6px', lineHeight: 1.2 }}>
+                    <div>
+                      <h3 style={{ 
+                        fontFamily: "'Inter', sans-serif", 
+                        fontSize: '1.125rem', 
+                        fontWeight: 700, 
+                        color: '#000', 
+                        margin: '0 0 8px', 
+                        lineHeight: 1.4,
+                        transition: 'color 0.3s ease'
+                      }}
+                      className="subcategory-title">
                         {sub.name}
                       </h3>
                       {sub.description && (
-                        <p style={{ color: '#888', fontFamily: "'Inter', sans-serif", fontSize: '0.8125rem', margin: '0 0 12px', lineHeight: 1.5, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                        <p style={{ 
+                          color: '#666', 
+                          fontFamily: "'Inter', sans-serif", 
+                          fontSize: '0.875rem', 
+                          margin: '0 0 12px', 
+                          lineHeight: 1.5, 
+                          display: '-webkit-box', 
+                          WebkitLineClamp: 2, 
+                          WebkitBoxOrient: 'vertical', 
+                          overflow: 'hidden' 
+                        }}>
                           {sub.description}
                         </p>
                       )}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4, color: '#CA2A31', fontSize: '0.8125rem', fontWeight: 600, fontFamily: "'Inter', sans-serif" }}>
-                        View Products <ArrowRight size={14} />
+                      <div style={{ 
+                        display: 'inline-flex', 
+                        alignItems: 'center', 
+                        gap: 8, 
+                        color: '#CA2A31', 
+                        fontSize: '0.875rem', 
+                        fontWeight: 600, 
+                        fontFamily: "'Inter', sans-serif",
+                        transition: 'gap 0.3s ease'
+                      }}
+                      className="subcategory-link-text">
+                        Know More <ArrowRight size={14} />
                       </div>
                     </div>
                   </div>
                 </Link>
               ))}
             </div>
+            <style>{`
+              .subcategory-card-link:hover .subcategory-image {
+                transform: scale(1.1);
+              }
+              .subcategory-card-link:hover .subcategory-title {
+                color: #CA2A31;
+              }
+              .subcategory-card-link:hover .subcategory-link-text {
+                gap: 12px;
+              }
+            `}</style>
           </>
         )}
       </section>

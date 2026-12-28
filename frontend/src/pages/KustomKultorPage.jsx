@@ -4,6 +4,7 @@ import { Helmet } from "react-helmet-async"
 import { Calendar, User, Heart, Eye, ArrowRight } from "lucide-react"
 import api from "../services/apiClient"
 import ScrollReveal from "../components/ScrollReveal"
+import PageBanner from "../components/PageBanner"
 
 export default function KustomKultorPage() {
   const [posts, setPosts] = useState([])
@@ -59,7 +60,7 @@ export default function KustomKultorPage() {
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
-        {/* Header */}
+        <PageBanner pageIdentifier="kulture" fallback={
         <section className="relative py-20" style={{ background: "#000000" }}>
           <div className="max-w-7xl mx-auto px-6 lg:px-12 xl:px-20 text-center">
             <h1 
@@ -79,6 +80,7 @@ export default function KustomKultorPage() {
             </div>
           </div>
         </section>
+        } />
 
         {/* Category Filter */}
         <section className="py-8 border-b" style={{ borderColor: "#E5E5E5" }}>

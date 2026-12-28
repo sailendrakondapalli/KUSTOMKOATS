@@ -39,6 +39,7 @@ export default function ProductDetailPage() {
   const [techLoading, setTechLoading] = useState(false)
   const [showStickyBar, setShowStickyBar] = useState(false)
   const [selectedSize, setSelectedSize] = useState(null)
+  const [selectedVariant, setSelectedVariant] = useState(null) // Store the full variant object
   const [quantity, setQuantity] = useState(1)
 
   const mediaRef = useRef(null)
@@ -46,10 +47,16 @@ export default function ProductDetailPage() {
   const wishlisted = product ? isWishlisted(product.id) : false
   const inCart = product ? items.some(i => i.product_id === product.id) : false
   
-  // Determine price to display based on wholesaler status
-  const displayPrice = product && isWholesaler && product.wholesale_price 
-    ? product.wholesale_price 
-    : product?.price || 0
+  // Determine price to display based on wholesaler status and selected variant
+  let displayPrice = product?.price || 0
+  
+  if (selectedVariant) {
+    // If variant is selected, use variant price
+    displayPrice = selectedVariant.price || 0
+  } else if (product && isWholesaler && product.wholesale_price) {
+    // If wholesaler and no variant, use wholesale price
+    displayPrice = product.wholesale_price
+  }
   
   // Check if there's a wholesale discount
   const hasWholesaleDiscount = product && isWholesaler && product.wholesale_price && product.wholesale_price < product.price
@@ -155,31 +162,20 @@ export default function ProductDetailPage() {
     if (!user) { toast.error('Please login to add to cart'); navigate('/login'); return }
     
     // Check if product has variants and none is selected
-    if (product.size && !selectedSize) {
+    if (product.variants && product.variants.length > 0 && !selectedVariant) {
       toast.error('Please select a variant')
-      return
-    }
-    
-    // Enforce minimum quantity based on size
-    const sizeNum = parseFloat(selectedSize)
-    const sizeInMl = sizeNum >= 1 ? sizeNum : sizeNum * 1000
-    const is50ML = sizeInMl === 50
-    const is100ML = sizeInMl === 100
-    
-    if (is50ML && quantity < 3) {
-      toast.error('Minimum 3 units required for 50ML variant')
-      return
-    }
-    if (is100ML && quantity < 2) {
-      toast.error('Minimum 2 units required for 100ML variant')
       return
     }
     
     setAddingCart(true)
     try {
-      // Add to cart with selected quantity
+      // Add to cart with selected quantity and variant info
       for (let i = 0; i < quantity; i++) {
-        await addToCart(product, user.id)
+        await addToCart({
+          ...product,
+          selectedVariant: selectedVariant, // Include variant info
+          price: displayPrice // Use the display price (which accounts for variant)
+        }, user.id)
       }
       toast.success(`Added ${quantity} item(s) to cart!`)
     } catch (e) {
@@ -201,27 +197,26 @@ export default function ProductDetailPage() {
 
   const handleBuyNow = () => {
     // Check if product has variants and none is selected
-    if (product.size && !selectedSize) {
+    if (product.variants && product.variants.length > 0 && !selectedVariant) {
       toast.error('Please select a variant')
       return
     }
     
-    // Enforce minimum quantity based on size
-    const sizeNum = parseFloat(selectedSize)
-    const sizeInMl = sizeNum >= 1 ? sizeNum : sizeNum * 1000
-    const is50ML = sizeInMl === 50
-    const is100ML = sizeInMl === 100
-    
-    if (is50ML && quantity < 3) {
-      toast.error('Minimum 3 units required for 50ML variant')
-      return
-    }
-    if (is100ML && quantity < 2) {
-      toast.error('Minimum 2 units required for 100ML variant')
+    if (!user) {
+      toast.error('Please login to place order')
+      navigate('/login')
       return
     }
     
-    navigate('/checkout', { state: { buyNow: { product, quantity: quantity } } })
+    // Create order item with variant info
+    const orderItem = {
+      ...product,
+      selectedVariant: selectedVariant,
+      price: displayPrice,
+      quantity: quantity
+    }
+    
+    navigate('/checkout', { state: { buyNow: { product: orderItem, quantity: quantity } } })
   }
 
   if (loading) {
@@ -363,8 +358,7 @@ export default function ProductDetailPage() {
                   {isCurrentVideo ? (
                     <video src={currentMedia} autoPlay muted loop playsInline className="w-full h-full object-cover" />
                   ) : (
-                    <img src={currentMedia} alt={product.name} className={`w-full h-full ${imgIdx === 1 ? 'object-contain' : 'object-cover'}`}
-                      onError={e => { e.target.src = '/product-fallback.webp' }} />
+                    <img src={currentMedia} alt={product.name} className={`w-full h-full ${imgIdx === 1 ? 'object-contain' : 'object-cover'}`} />
                   )}
                 </motion.div>
               </AnimatePresence>
@@ -390,7 +384,7 @@ export default function ProductDetailPage() {
                     className={`w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${i === imgIdx ? 'border-[#CA2A31] shadow-md' : 'border-gray-200 opacity-60 hover:opacity-100'}`}>
                     {isVideoUrl(img)
                       ? <video src={img} muted playsInline className="w-full h-full object-cover" />
-                      : <img src={img} alt="" className="w-full h-full object-cover" onError={e => { e.target.src = '/product-fallback.webp' }} />
+                      : <img src={img} alt="" className="w-full h-full object-cover" />
                     }
                   </button>
                 ))}
@@ -428,9 +422,21 @@ export default function ProductDetailPage() {
                 </div>
               )}
               <div className="flex items-baseline gap-4 mb-2">
-                <p className="text-4xl font-bold" style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
-                  {formatINR(displayPrice)}
-                </p>
+                {/* Show "Starting from" for variant products when no variant is selected */}
+                {product.has_variants && product.variants && product.variants.length > 0 && !selectedVariant ? (
+                  <div className="flex flex-col">
+                    <p className="text-sm text-gray-500 font-medium mb-1" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      Starting from
+                    </p>
+                    <p className="text-4xl font-bold" style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
+                      {formatINR(Math.min(...product.variants.map(v => parseFloat(v.price))))}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-4xl font-bold" style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
+                    {formatINR(displayPrice)}
+                  </p>
+                )}
                 {hasWholesaleDiscount && (
                   <>
                     <p className="text-xl text-gray-400 line-through" style={{ fontFamily: "'Inter', sans-serif" }}>
@@ -441,13 +447,24 @@ export default function ProductDetailPage() {
                     </span>
                   </>
                 )}
-                {!hasWholesaleDiscount && product.original_price && product.original_price > product.price && (
+                {!hasWholesaleDiscount && !selectedVariant && product.original_price && product.original_price > product.price && (
                   <>
                     <p className="text-xl text-gray-400 line-through" style={{ fontFamily: "'Inter', sans-serif" }}>
                       {formatINR(product.original_price)}
                     </p>
                     <span className="bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full">
                       SAVE {Math.round(((product.original_price - product.price) / product.original_price) * 100)}%
+                    </span>
+                  </>
+                )}
+                {/* Show discount for selected variant */}
+                {selectedVariant && selectedVariant.original_price && selectedVariant.original_price > selectedVariant.price && (
+                  <>
+                    <p className="text-xl text-gray-400 line-through" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      {formatINR(selectedVariant.original_price)}
+                    </p>
+                    <span className="bg-green-100 text-green-700 text-xs font-bold px-3 py-1 rounded-full">
+                      SAVE {Math.round(((selectedVariant.original_price - selectedVariant.price) / selectedVariant.original_price) * 100)}%
                     </span>
                   </>
                 )}
@@ -526,78 +543,48 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
-            {/* Variants */}
-            {product.size && (
+            {/* Variants - Dynamic Size Selector */}
+            {product.variants && product.variants.length > 0 && (
               <div className="rounded-xl p-4 mb-4" style={{ background: '#F8F8F8', border: '1px solid #E5E5E5' }}>
                 <p className="text-xs font-bold uppercase tracking-wider mb-3"
                   style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
-                  Available Variants
+                  Select Size / Variant
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {product.size.split(',').map(s => s.trim()).filter(size => {
-                    // Only show 50ml, 100ml, 500ml, 1000ml (or 0.05L, 0.1L, 0.5L, 1L)
-                    const num = parseFloat(size)
-                    if (isNaN(num)) return false
-                    
-                    // Convert to ml for comparison
-                    const sizeInMl = num >= 1 ? num : num * 1000
-                    return [50, 100, 500, 1000].includes(sizeInMl)
-                  }).map(s => {
-                    // Format size with proper units
-                    const formatSize = (size) => {
-                      const num = parseFloat(size)
-                      if (isNaN(num)) return size
-                      
-                      // Convert to appropriate unit
-                      if (num >= 1000) {
-                        return `${num / 1000} Ltr`
-                      } else if (num >= 1) {
-                        return `${num} ml`
-                      } else {
-                        return `${num * 1000} ml`
-                      }
-                    }
-                    
-                    const isSelected = selectedSize === s
-                    const sizeNum = parseFloat(s)
-                    const sizeInMl = sizeNum >= 1 ? sizeNum : sizeNum * 1000
-                    const is50ML = sizeInMl === 50
-                    const is100ML = sizeInMl === 100
-                    
-                    // Determine minimum quantity
-                    let minQty = 1
-                    let minLabel = ''
-                    if (is50ML) {
-                      minQty = 3
-                      minLabel = '(Min: 3)'
-                    } else if (is100ML) {
-                      minQty = 2
-                      minLabel = '(Min: 2)'
-                    }
+                  {product.variants.map((variant, idx) => {
+                    const isSelected = selectedVariant?.name === variant.name
                     
                     return (
                       <button
-                        key={s}
+                        key={idx}
                         onClick={() => {
-                          setSelectedSize(s)
-                          // Set minimum quantity based on size
-                          setQuantity(minQty)
+                          setSelectedVariant(variant)
+                          setQuantity(1) // Reset quantity when variant changes
                         }}
-                        className={`px-4 py-2 bg-white border-2 text-sm font-medium rounded-lg transition-all ${
+                        className={`px-4 py-3 bg-white border-2 text-sm font-medium rounded-lg transition-all ${
                           isSelected 
                             ? 'border-[#CA2A31] bg-red-50 text-[#CA2A31]' 
                             : 'border-gray-300 hover:border-[#CA2A31]'
                         }`}
-                        style={{ color: isSelected ? '#CA2A31' : '#000000', fontFamily: "'Inter', sans-serif" }}>
-                        {formatSize(s)}
-                        {minLabel && <span className="ml-1 text-xs">{minLabel}</span>}
+                        style={{ 
+                          color: isSelected ? '#CA2A31' : '#000000', 
+                          fontFamily: "'Inter', sans-serif",
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: 4
+                        }}>
+                        <span className="font-semibold">{variant.name}</span>
+                        <span className="text-xs font-bold">
+                          ₹{parseFloat(variant.price).toLocaleString('en-IN')}
+                        </span>
                       </button>
                     )
                   })}
                 </div>
                 
-                {/* Quantity Selector - shown when a variant is selected */}
-                {selectedSize && (
+                {/* Quantity Selector - shown when variant is selected */}
+                {selectedVariant && (
                   <div className="mt-4 pt-4" style={{ borderTop: '1px solid #E0E0E0' }}>
                     <p className="text-xs font-bold uppercase tracking-wider mb-2"
                       style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
@@ -605,14 +592,7 @@ export default function ProductDetailPage() {
                     </p>
                     <div className="flex items-center gap-3">
                       <button
-                        onClick={() => {
-                          const sizeNum = parseFloat(selectedSize)
-                          const sizeInMl = sizeNum >= 1 ? sizeNum : sizeNum * 1000
-                          const is50ML = sizeInMl === 50
-                          const is100ML = sizeInMl === 100
-                          const minQty = is50ML ? 3 : is100ML ? 2 : 1
-                          setQuantity(Math.max(minQty, quantity - 1))
-                        }}
+                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
                         className="w-10 h-10 rounded-lg border-2 border-gray-300 flex items-center justify-center hover:border-[#CA2A31] transition-colors"
                         style={{ color: '#000000', fontFamily: "'Inter', sans-serif", fontWeight: 'bold', fontSize: '18px' }}>
                         −
@@ -620,13 +600,8 @@ export default function ProductDetailPage() {
                       <input
                         type="number"
                         value={quantity}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value) || 1
-                          const is50ML = parseFloat(selectedSize) === 50 || parseFloat(selectedSize) === 0.05
-                          const minQty = is50ML ? 3 : 1
-                          setQuantity(Math.max(minQty, val))
-                        }}
-                        min={parseFloat(selectedSize) === 50 || parseFloat(selectedSize) === 0.05 ? 3 : 1}
+                        onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                        min="1"
                         className="w-20 h-10 text-center border-2 border-gray-300 rounded-lg font-bold"
                         style={{ fontFamily: "'Inter', sans-serif", fontSize: '16px' }}
                       />
@@ -636,11 +611,6 @@ export default function ProductDetailPage() {
                         style={{ color: '#000000', fontFamily: "'Inter', sans-serif", fontWeight: 'bold', fontSize: '18px' }}>
                         +
                       </button>
-                      <span className="text-sm text-gray-600 ml-2" style={{ fontFamily: "'Inter', sans-serif" }}>
-                        {parseFloat(selectedSize) === 50 || parseFloat(selectedSize) === 0.05 
-                          ? '(Minimum: 3 units)' 
-                          : ''}
-                      </span>
                     </div>
                   </div>
                 )}
@@ -669,6 +639,38 @@ export default function ProductDetailPage() {
                     {t.label}
                   </span>
                 ))}
+              </div>
+            )}
+
+            {/* Quantity Selector for NON-variant products */}
+            {(!product.has_variants || !product.variants || product.variants.length === 0) && (
+              <div className="rounded-xl p-4 mb-6" style={{ background: '#F8F8F8', border: '1px solid #E5E5E5' }}>
+                <p className="text-xs font-bold uppercase tracking-wider mb-3"
+                  style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
+                  Quantity
+                </p>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                    className="w-10 h-10 rounded-lg border-2 border-gray-300 flex items-center justify-center hover:border-[#CA2A31] transition-colors"
+                    style={{ color: '#000000', fontFamily: "'Inter', sans-serif", fontWeight: 'bold', fontSize: '18px' }}>
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    value={quantity}
+                    onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
+                    min="1"
+                    className="w-20 h-10 text-center border-2 border-gray-300 rounded-lg font-bold"
+                    style={{ fontFamily: "'Inter', sans-serif", fontSize: '16px' }}
+                  />
+                  <button
+                    onClick={() => setQuantity(quantity + 1)}
+                    className="w-10 h-10 rounded-lg border-2 border-gray-300 flex items-center justify-center hover:border-[#CA2A31] transition-colors"
+                    style={{ color: '#000000', fontFamily: "'Inter', sans-serif", fontWeight: 'bold', fontSize: '18px' }}>
+                    +
+                  </button>
+                </div>
               </div>
             )}
 
@@ -786,6 +788,117 @@ export default function ProductDetailPage() {
           </section>
         )}
 
+        {/* ── SOCIAL MEDIA DEMO LINKS ── */}
+        {product.social_media_links && (product.social_media_links.instagram || product.social_media_links.facebook || product.social_media_links.youtube) && (
+          <section className="mt-12 pt-8" style={{ borderTop: '1px solid #F0F0F0' }}>
+            <div className="mb-6">
+              <p className="text-xs font-bold uppercase tracking-widest mb-2"
+                style={{ color: '#CA2A31', fontFamily: "'Inter', sans-serif" }}>
+                WATCH DEMO
+              </p>
+              <h2 className="text-2xl font-bold mb-2"
+                style={{ fontFamily: "'Rajdhani', sans-serif", color: '#000000' }}>
+                🎥 See How It Works
+              </h2>
+              <p className="text-sm text-gray-600" style={{ fontFamily: "'Inter', sans-serif" }}>
+                Watch our demonstration videos on social media
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-4">
+              {product.social_media_links.instagram && (
+                <a
+                  href={product.social_media_links.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 px-6 py-4 rounded-xl transition-all hover:shadow-lg group"
+                  style={{
+                    background: 'linear-gradient(135deg, #E1306C 0%, #C13584 50%, #833AB4 100%)',
+                    color: '#FFFFFF',
+                    textDecoration: 'none',
+                    border: 'none',
+                  }}
+                >
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12.315 2c2.43 0 2.784.013 3.808.06 1.064.049 1.791.218 2.427.465a4.902 4.902 0 011.772 1.153 4.902 4.902 0 011.153 1.772c.247.636.416 1.363.465 2.427.048 1.067.06 1.407.06 4.123v.08c0 2.643-.012 2.987-.06 4.043-.049 1.064-.218 1.791-.465 2.427a4.902 4.902 0 01-1.153 1.772 4.902 4.902 0 01-1.772 1.153c-.636.247-1.363.416-2.427.465-1.067.048-1.407.06-4.123.06h-.08c-2.643 0-2.987-.012-4.043-.06-1.064-.049-1.791-.218-2.427-.465a4.902 4.902 0 01-1.772-1.153 4.902 4.902 0 01-1.153-1.772c-.247-.636-.416-1.363-.465-2.427-.047-1.024-.06-1.379-.06-3.808v-.63c0-2.43.013-2.784.06-3.808.049-1.064.218-1.791.465-2.427a4.902 4.902 0 011.153-1.772A4.902 4.902 0 015.45 2.525c.636-.247 1.363-.416 2.427-.465C8.901 2.013 9.256 2 11.685 2h.63zm-.081 1.802h-.468c-2.456 0-2.784.011-3.807.058-.975.045-1.504.207-1.857.344-.467.182-.8.398-1.15.748-.35.35-.566.683-.748 1.15-.137.353-.3.882-.344 1.857-.047 1.023-.058 1.351-.058 3.807v.468c0 2.456.011 2.784.058 3.807.045.975.207 1.504.344 1.857.182.466.399.8.748 1.15.35.35.683.566 1.15.748.353.137.882.3 1.857.344 1.054.048 1.37.058 4.041.058h.08c2.597 0 2.917-.01 3.96-.058.976-.045 1.505-.207 1.858-.344.466-.182.8-.398 1.15-.748.35-.35.566-.683.748-1.15.137-.353.3-.882.344-1.857.048-1.055.058-1.37.058-4.041v-.08c0-2.597-.01-2.917-.058-3.96-.045-.976-.207-1.505-.344-1.858a3.097 3.097 0 00-.748-1.15 3.098 3.098 0 00-1.15-.748c-.353-.137-.882-.3-1.857-.344-1.023-.047-1.351-.058-3.807-.058zM12 6.865a5.135 5.135 0 110 10.27 5.135 5.135 0 010-10.27zm0 1.802a3.333 3.333 0 100 6.666 3.333 3.333 0 000-6.666zm5.338-3.205a1.2 1.2 0 110 2.4 1.2 1.2 0 010-2.4z" />
+                  </svg>
+                  <div>
+                    <div className="text-sm font-bold" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      Instagram
+                    </div>
+                    <div className="text-xs opacity-90" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      Watch Reel
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </a>
+              )}
+
+              {product.social_media_links.facebook && (
+                <a
+                  href={product.social_media_links.facebook}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 px-6 py-4 rounded-xl transition-all hover:shadow-lg group"
+                  style={{
+                    background: '#1877F2',
+                    color: '#FFFFFF',
+                    textDecoration: 'none',
+                    border: 'none',
+                  }}
+                >
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                  </svg>
+                  <div>
+                    <div className="text-sm font-bold" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      Facebook
+                    </div>
+                    <div className="text-xs opacity-90" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      Watch Video
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </a>
+              )}
+
+              {product.social_media_links.youtube && (
+                <a
+                  href={product.social_media_links.youtube}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-3 px-6 py-4 rounded-xl transition-all hover:shadow-lg group"
+                  style={{
+                    background: '#FF0000',
+                    color: '#FFFFFF',
+                    textDecoration: 'none',
+                    border: 'none',
+                  }}
+                >
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                  </svg>
+                  <div>
+                    <div className="text-sm font-bold" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      YouTube
+                    </div>
+                    <div className="text-xs opacity-90" style={{ fontFamily: "'Inter', sans-serif" }}>
+                      Watch Tutorial
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 ml-2 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </a>
+              )}
+            </div>
+          </section>
+        )}
+
         {/* ── TECHNICAL DETAILS ── */}
         {(hasTechDetails || techLoading) && (
           <section className="mt-16 pt-12" style={{ borderTop: '2px solid #F0F0F0' }}>
@@ -885,34 +998,47 @@ export default function ProductDetailPage() {
                 You May Also Like
               </h2>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
               {related.map(p => (
                 <Link key={p.id} to={`/products/${p.id}`}
-                  className="group rounded-xl overflow-hidden transition-all hover:shadow-xl"
-                  style={{ background: '#FFFFFF', border: '1px solid #E5E5E5' }}>
-                  <div className="aspect-square overflow-hidden relative" style={{ background: '#F8F8F8' }}>
+                  className="group block"
+                  style={{ textDecoration: 'none' }}>
+                  {/* Product Image */}
+                  <div className="aspect-square overflow-hidden relative mb-4" 
+                    style={{ background: '#F8F8F8', borderRadius: '8px' }}>
                     {isVideoUrl(p.images?.[0])
                       ? <video src={p.images[0]} muted loop playsInline className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                       : <img src={p.images?.[0]} alt={p.name} loading="lazy"
-                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                          onError={e => { e.target.src = '/product-fallback.webp' }} />
+                          className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
                     }
-                    <span className="absolute top-3 left-3 bg-white/90 text-[#CA2A31] text-xs font-bold px-3 py-1 rounded-full"
-                      style={{ fontFamily: "'Inter', sans-serif" }}>
-                      {p.category}
-                    </span>
                   </div>
-                  <div className="p-4">
-                    <p className="text-sm font-semibold line-clamp-2 mb-2 group-hover:text-[#CA2A31] transition-colors"
-                      style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
-                      {p.name}
-                    </p>
-                    <p className="text-base font-bold" style={{ color: '#CA2A31', fontFamily: "'Inter', sans-serif" }}>
-                      {formatINR(p.price)}
-                    </p>
-                    {p.original_price && p.original_price > p.price && (
-                      <p className="text-xs text-gray-400 line-through mt-1">{formatINR(p.original_price)}</p>
-                    )}
+                  
+                  {/* Product Name */}
+                  <h3 className="text-base md:text-lg font-bold mb-2 group-hover:text-[#CA2A31] transition-colors line-clamp-2"
+                    style={{ color: '#000000', fontFamily: "'Inter', sans-serif", lineHeight: '1.4' }}>
+                    {p.name}
+                  </h3>
+                  
+                  {/* Category */}
+                  <p className="text-xs md:text-sm mb-3"
+                    style={{ color: '#666666', fontFamily: "'Inter', sans-serif" }}>
+                    {p.category}
+                  </p>
+                  
+                  {/* Price */}
+                  <p className="text-base md:text-lg font-bold mb-3"
+                    style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
+                    {formatINR(p.price)}
+                  </p>
+                  {p.original_price && p.original_price > p.price && (
+                    <p className="text-xs text-gray-400 line-through -mt-2 mb-3">{formatINR(p.original_price)}</p>
+                  )}
+                  
+                  {/* Know More Link */}
+                  <div className="inline-flex items-center gap-2 text-xs md:text-sm font-medium transition-all group-hover:gap-3"
+                    style={{ color: '#CA2A31', fontFamily: "'Inter', sans-serif" }}>
+                    Know More
+                    <ArrowRight size={14} />
                   </div>
                 </Link>
               ))}

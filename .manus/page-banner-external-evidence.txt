@@ -1,0 +1,5 @@
+External asset evidence (2026-12-23)
+
+Public About banner asset URL: https://www.kustomkoats.in/uploads/banners/1798001359439-gy0sxfzo464.png
+
+The asset opened successfully in the connected browser as a PNG with intrinsic dimensions 1024 x 1536 (portrait). The banner component used this URL successfully; the image was obscured by the local page's opaque CSS overlay before the Tailwind opacity utility was corrected to bg-black/40.

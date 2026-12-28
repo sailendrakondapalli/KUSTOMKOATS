@@ -5,6 +5,7 @@ import { ArrowLeft, Sparkles, Layers, Diamond, Star, Zap, Eye } from "lucide-rea
 import { fetchProducts } from "../../services/productService"
 import ProductCard from "../../components/ProductCard"
 import SkeletonCard from "../../components/SkeletonCard"
+import PageBanner from "../../components/PageBanner"
 
 export default function XtremeKolorzPage() {
   const [products, setProducts] = useState([])
@@ -75,8 +76,8 @@ export default function XtremeKolorzPage() {
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
-        {/* Hero Header */}
-        <section className="relative py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
+        <PageBanner pageIdentifier="category-xtreme-kolorz" fallback={
+          <section className="relative py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
           <div className="max-w-7xl mx-auto">
             <Link 
               to="/"
@@ -112,7 +113,8 @@ export default function XtremeKolorzPage() {
               </div>
             </div>
           </div>
-        </section>
+          </section>
+        } />
 
         {/* Products Section - MOVED TO 2ND POSITION */}
         <section className="py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#F8F8F8" }}>

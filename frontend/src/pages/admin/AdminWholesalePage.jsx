@@ -95,23 +95,39 @@ export default function AdminWholesalePage() {
 
   const updateStatus = async (id, newStatus) => {
     setUpdatingId(id)
-    const { error } = await supabase
-      .from('wholesale_applications')
-      .update({
-        status: newStatus,
-        admin_notes: adminNotes || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', id)
+    
+    try {
+      // Use API endpoint instead of direct Supabase update
+      // This ensures the backend logic (granting wholesale access) runs
+      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/wholesale/applications/${id}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
+        },
+        body: JSON.stringify({
+          status: newStatus,
+          ...(adminNotes && { notes: adminNotes })  // Only include notes if it has a value
+        })
+      });
 
-    if (error) {
-      toast.error(error.message)
-    } else {
-      toast.success(`Application ${newStatus}!`)
-      setSelected(null)
-      load()
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'Failed to update status');
+      }
+
+      toast.success(`Application ${newStatus}!`);
+      if (newStatus === 'approved') {
+        toast.success('Wholesale access granted to user!', { duration: 4000 });
+      }
+      setSelected(null);
+      load();
+    } catch (error) {
+      console.error('Error updating status:', error);
+      toast.error(error.message || 'Failed to update application');
+    } finally {
+      setUpdatingId(null);
     }
-    setUpdatingId(null)
   }
 
   const counts = {
@@ -277,7 +293,7 @@ export default function AdminWholesalePage() {
                   <InfoRow label="Business Name"     value={selected.business_name} />
                   <InfoRow label="Application Type"  value={TYPE_LABELS[(selected.application_type || '').toLowerCase()] || selected.application_type} />
                   <InfoRow label="Email"             value={selected.email} />
-                  <InfoRow label="Phone"             value={selected.phone} />
+                  <InfoRow label="Phone"             value={selected.phone_number || selected.phone} />
                   <InfoRow label="City"              value={selected.city} />
                   <InfoRow label="State"             value={selected.state} />
                   <InfoRow label="Pincode"           value={selected.pincode} />

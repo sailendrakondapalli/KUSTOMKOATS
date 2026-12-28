@@ -11,6 +11,7 @@ import SkeletonCard from "../components/SkeletonCard"
 import ScrollReveal from "../components/ScrollReveal"
 import ReviewsSection from "../components/ReviewsSection"
 import WhyKustomKoatsNeon from "../components/WhyKustomKoatsNeon"
+import PageBanner from "../components/PageBanner"
 
 const PX = "px-6 lg:px-12 xl:px-20"
 
@@ -33,7 +34,7 @@ function HeroSection() {
           }
         }
 
-        /* Single wrapper — all children share the same left edge */
+        /* Single wrapper ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â all children share the same left edge */
         .hero-content {
           position: absolute;
           top: 120px;
@@ -163,7 +164,7 @@ function HeroSection() {
         }}
       />
       
-      {/* Hero Content — single wrapper, all children share same left edge */}
+      {/* Hero Content ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â single wrapper, all children share same left edge */}
       <div className="hero-content">
 
         {/* Eyebrow */}
@@ -346,7 +347,7 @@ function FeaturedCategoriesSection() {
                       <div className="w-full h-full bg-gray-200 animate-pulse" />
                     ) : (
                       <img src={displayImage} alt={category.title}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        className="w-full h-full object-contain bg-white transition-transform duration-500 group-hover:scale-105"
                         onError={e => { e.target.src = '/categories/image.png' }} />
                     )}
                   </div>
@@ -377,7 +378,7 @@ function FeaturedCategoriesSection() {
                       <div className="w-full h-full bg-gray-200 animate-pulse" />
                     ) : (
                       <img src={displayImage} alt={category.title}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        className="w-full h-full object-contain bg-white transition-transform duration-500 group-hover:scale-105"
                         onError={e => { e.target.src = '/categories/image.png' }} />
                     )}
                   </div>
@@ -650,7 +651,7 @@ function SignatureSeriesSection() {
                           color: "#000000"
                         }}
                       >
-                        ₹{product.price.toLocaleString('en-IN')}
+                        {'₹'}{product.price.toLocaleString('en-IN')}
                       </p>
                     )}
                     
@@ -775,11 +776,11 @@ function RealCandySection() {
                 <ScrollReveal key={product.id}>
                   <Link to={`/products/${product.id}`} className="group block">
                     {/* Product Image */}
-                    <div className="relative aspect-square overflow-hidden rounded-lg mb-4">
+                    <div className="relative aspect-square overflow-hidden rounded-lg mb-4 bg-white">
                       <img 
                         src={product.images?.[0] || '/categories/image.png'}
                         alt={product.name}
-                        className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-110"
                         onError={(e) => {
                           e.target.src = '/categories/image.png'
                         }}
@@ -818,7 +819,7 @@ function RealCandySection() {
                           color: "#000000"
                         }}
                       >
-                        ₹{product.price.toLocaleString('en-IN')}
+                        {'₹'}{product.price.toLocaleString('en-IN')}
                       </p>
                     )}
                     
@@ -1612,7 +1613,7 @@ export default function HomePage() {
       </Helmet>
 
       <div className="min-h-screen">
-        <HeroSection />
+        <PageBanner pageIdentifier="home" fallback={<HeroSection />} />
         <FeaturedCategoriesSection />
         <SignatureSeriesSection />
         <RealCandySection />

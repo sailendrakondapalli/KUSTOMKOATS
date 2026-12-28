@@ -14,6 +14,7 @@ const NAV_ITEMS = [
   { path: '/admin/category-banners', label: 'Cat. Banners', icon: Tag },
   { path: '/admin/subcategories', label: 'Subcategories', icon: Tag },
   { path: '/admin/subcategory-banners', label: 'Sub. Banners', icon: Tag },
+  { path: '/admin/page-banners', label: 'Page Banners', icon: Tag },
   { path: '/admin/category-showcase', label: 'Category Showcase', icon: Tag },
   { path: '/admin/orders',     label: 'Orders',      icon: ShoppingBag },
   { path: '/admin/payment-failures', label: 'Payment Failures', icon: AlertCircle },

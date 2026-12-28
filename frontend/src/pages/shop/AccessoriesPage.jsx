@@ -5,6 +5,7 @@ import { ArrowLeft, Sprout, Pipette, Ruler, Droplet, PackageCheck, Wrench } from
 import { fetchProducts } from "../../services/productService"
 import ProductCard from "../../components/ProductCard"
 import SkeletonCard from "../../components/SkeletonCard"
+import PageBanner from "../../components/PageBanner"
 
 export default function AccessoriesPage() {
   const [products, setProducts] = useState([])
@@ -70,8 +71,8 @@ export default function AccessoriesPage() {
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
-        {/* Hero */}
-        <section className="relative py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
+        <PageBanner pageIdentifier="category-accessories" fallback={
+          <section className="relative py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
           <div className="max-w-7xl mx-auto">
             <Link 
               to="/"
@@ -96,7 +97,8 @@ export default function AccessoriesPage() {
               Complete your custom finish with professional tools and accessories. Everything you need for perfect application.
             </p>
           </div>
-        </section>
+          </section>
+        } />
 
         {/* Categories */}
         <section className="py-20 px-6 lg:px-12 xl:px-20">

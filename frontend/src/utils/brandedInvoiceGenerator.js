@@ -204,7 +204,7 @@ export async function generateBrandedInvoice(order, siteUrl = 'https://kustomkoa
     const totalValue = grossValue + cgst + sgst
     
     return [
-      `${item.products?.custom_id || 'N' + (idx + 1).toString().padStart(6, '0')}\n${(item.products?.name || 'Product').substring(0, 50)}`,
+      `${item.products?.display_product_id || item.products?.custom_id || 'N' + (idx + 1).toString().padStart(6, '0')}\n${(item.products?.name || 'Product').substring(0, 50)}`,
       item.products?.hsn_code || '32089090',
       '1.000',
       itemQty.toString(),
@@ -214,11 +214,12 @@ export async function generateBrandedInvoice(order, siteUrl = 'https://kustomkoa
       '0.00',
       '0.00',
       grossValue.toFixed(2),
-      '9.00%',
+      '9%',
+      'CGST',
       cgst.toFixed(2),
-      '9.00%',
+      '9%',
+      'SGST',
       sgst.toFixed(2),
-      '0.00',
       totalValue.toFixed(2)
     ]
   })
@@ -236,11 +237,12 @@ export async function generateBrandedInvoice(order, siteUrl = 'https://kustomkoa
       'Other Disc.\nINR',
       'Cash Disc.\nINR',
       'Value before\nTax INR',
-      'CGST/IGST\nRate %',
-      'CGST/IGST\nAmt INR',
-      'SGST/\nUTGST\nRate %',
-      'SGST/\nUTGST Amt\nINR',
-      'K. P. CESS\nAmount INR',
+      'Tax\nRate',
+      'Tax\nType',
+      'Tax\nAmount',
+      'Tax\nRate',
+      'Tax\nType',
+      'Tax\nAmount',
       'Total Value\nINR'
     ]],
     body: tableData,
@@ -273,12 +275,13 @@ export async function generateBrandedInvoice(order, siteUrl = 'https://kustomkoa
       7: { cellWidth: 9, halign: 'right' },
       8: { cellWidth: 9, halign: 'right' },
       9: { cellWidth: 14, halign: 'right' },
-      10: { cellWidth: 10, halign: 'center' },
-      11: { cellWidth: 11, halign: 'right' },
-      12: { cellWidth: 9, halign: 'center' },
-      13: { cellWidth: 11, halign: 'right' },
-      14: { cellWidth: 11, halign: 'right' },
-      15: { cellWidth: 11, halign: 'right', fontStyle: 'bold' }
+      10: { cellWidth: 8, halign: 'center' },
+      11: { cellWidth: 10, halign: 'center' },
+      12: { cellWidth: 10, halign: 'right' },
+      13: { cellWidth: 8, halign: 'center' },
+      14: { cellWidth: 10, halign: 'center' },
+      15: { cellWidth: 10, halign: 'right' },
+      16: { cellWidth: 11, halign: 'right', fontStyle: 'bold' }
     },
     margin: { left: margin, right: margin },
     didDrawPage: () => {
@@ -422,6 +425,7 @@ export async function generateBrandedInvoice(order, siteUrl = 'https://kustomkoa
     ['Taxable Value / Value before TAX:', subtotal.toFixed(2)],
     ['Central GST @ 9.00 %:', cgstAmount.toFixed(2)],
     ['State GST @ 9.00 %:', sgstAmount.toFixed(2)],
+    ['Total Tax Amount:', gstAmount.toFixed(2)],
     ['Rounding Off:', roundingOff.toFixed(2)]
   ]
   
@@ -698,7 +702,7 @@ export async function printBrandedInvoice(order, siteUrl = 'https://kustomkoats.
     const totalValue = grossValue + cgst + sgst
     
     return [
-      `${item.products?.custom_id || 'N' + (idx + 1).toString().padStart(6, '0')}\n${(item.products?.name || 'Product').substring(0, 50)}`,
+      `${item.products?.display_product_id || item.products?.custom_id || 'N' + (idx + 1).toString().padStart(6, '0')}\n${(item.products?.name || 'Product').substring(0, 50)}`,
       item.products?.hsn_code || '32089090',
       '1.000',
       itemQty.toString(),
@@ -708,11 +712,12 @@ export async function printBrandedInvoice(order, siteUrl = 'https://kustomkoats.
       '0.00',
       '0.00',
       grossValue.toFixed(2),
-      '9.00%',
+      '9%',
+      'CGST',
       cgst.toFixed(2),
-      '9.00%',
+      '9%',
+      'SGST',
       sgst.toFixed(2),
-      '0.00',
       totalValue.toFixed(2)
     ]
   })
@@ -730,11 +735,12 @@ export async function printBrandedInvoice(order, siteUrl = 'https://kustomkoats.
       'Other Disc.\nINR',
       'Cash Disc.\nINR',
       'Value before\nTax INR',
-      'CGST/IGST\nRate %',
-      'CGST/IGST\nAmt INR',
-      'SGST/\nUTGST\nRate %',
-      'SGST/\nUTGST Amt\nINR',
-      'K. P. CESS\nAmount INR',
+      'Tax\nRate',
+      'Tax\nType',
+      'Tax\nAmount',
+      'Tax\nRate',
+      'Tax\nType',
+      'Tax\nAmount',
       'Total Value\nINR'
     ]],
     body: tableData,
@@ -767,12 +773,13 @@ export async function printBrandedInvoice(order, siteUrl = 'https://kustomkoats.
       7: { cellWidth: 9, halign: 'right' },
       8: { cellWidth: 9, halign: 'right' },
       9: { cellWidth: 14, halign: 'right' },
-      10: { cellWidth: 10, halign: 'center' },
-      11: { cellWidth: 11, halign: 'right' },
-      12: { cellWidth: 9, halign: 'center' },
-      13: { cellWidth: 11, halign: 'right' },
-      14: { cellWidth: 11, halign: 'right' },
-      15: { cellWidth: 11, halign: 'right', fontStyle: 'bold' }
+      10: { cellWidth: 8, halign: 'center' },
+      11: { cellWidth: 10, halign: 'center' },
+      12: { cellWidth: 10, halign: 'right' },
+      13: { cellWidth: 8, halign: 'center' },
+      14: { cellWidth: 10, halign: 'center' },
+      15: { cellWidth: 10, halign: 'right' },
+      16: { cellWidth: 11, halign: 'right', fontStyle: 'bold' }
     },
     margin: { left: margin, right: margin },
     didDrawPage: () => {
@@ -916,6 +923,7 @@ export async function printBrandedInvoice(order, siteUrl = 'https://kustomkoats.
     ['Taxable Value / Value before TAX:', subtotal.toFixed(2)],
     ['Central GST @ 9.00 %:', cgstAmount.toFixed(2)],
     ['State GST @ 9.00 %:', sgstAmount.toFixed(2)],
+    ['Total Tax Amount:', gstAmount.toFixed(2)],
     ['Rounding Off:', roundingOff.toFixed(2)]
   ]
   

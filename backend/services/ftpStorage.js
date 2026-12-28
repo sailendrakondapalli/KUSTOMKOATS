@@ -15,8 +15,21 @@ const FTP_UPLOAD_DIR = '/public_html/uploads';
 
 async function getFTPClient() {
   const client = new ftp.Client();
-  await client.access(FTP_CONFIG);
-  return client;
+  client.ftp.timeout = 30000; // 30 second timeout
+  client.ftp.verbose = true; // Enable verbose logging for debugging
+  
+  try {
+    await client.access(FTP_CONFIG);
+    return client;
+  } catch (error) {
+    console.error('[FTP Connection Error]', {
+      host: FTP_CONFIG.host,
+      port: FTP_CONFIG.port,
+      user: FTP_CONFIG.user,
+      error: error.message
+    });
+    throw new Error(`FTP connection failed: ${error.message}`);
+  }
 }
 
 /**

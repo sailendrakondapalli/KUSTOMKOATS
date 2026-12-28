@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom"
 import { ArrowLeft, CheckCircle, Building, User, Mail, Phone, MapPin, MessageSquare } from "lucide-react"
 import api from "../../services/apiClient"
 import toast from "react-hot-toast"
+import PageBanner from "../../components/PageBanner"
 
 export default function ApplicationPage() {
   const navigate = useNavigate()
@@ -14,7 +15,7 @@ export default function ApplicationPage() {
     email: '',
     phone_number: '',
     business_name: '',
-    application_type: 'wholesale',
+    application_type: 'wholesaler',
     city: '',
     state: '',
     pincode: '',
@@ -47,17 +48,15 @@ export default function ApplicationPage() {
         email: '',
         phone_number: '',
         business_name: '',
-        application_type: 'wholesale',
+        application_type: 'wholesaler',
         city: '',
         state: '',
         pincode: '',
         message: ''
       })
 
-      // Redirect after 3 seconds
-      setTimeout(() => {
-        navigate('/wholesale')
-      }, 3000)
+      // No auto-redirect - let user click the button to go back
+      // User can manually navigate when ready
 
     } catch (error) {
       console.error('Error submitting application:', error)
@@ -84,10 +83,10 @@ export default function ApplicationPage() {
               APPLICATION SUBMITTED!
             </h1>
             <p className="text-lg mb-8" style={{ color: "#666666", fontFamily: "'Inter', sans-serif" }}>
-              Thank you for your interest in partnering with Kustom Koats. We've received your application and will review it shortly.
+              Thank you for your interest in partnering with Kustom Koats. We've received your application and it has been sent to our admin team for review.
             </p>
             <p className="text-sm mb-8" style={{ color: "#999999", fontFamily: "'Inter', sans-serif" }}>
-              Our team will contact you via email or phone within 2-3 business days.
+              Our team will review your application and contact you via email within 2-3 business days. Once approved, wholesale pricing will be automatically enabled for your account.
             </p>
             <Link
               to="/wholesale"
@@ -110,6 +109,7 @@ export default function ApplicationPage() {
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
+        <PageBanner pageIdentifier="wholesale-application" fallback={
         <section className="relative py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
           <div className="max-w-7xl mx-auto">
             <Link 
@@ -136,6 +136,7 @@ export default function ApplicationPage() {
             </p>
           </div>
         </section>
+        } />
 
         <section className="py-20 px-6 lg:px-12 xl:px-20">
           <div className="max-w-3xl mx-auto">
@@ -148,7 +149,7 @@ export default function ApplicationPage() {
                 </label>
                 <div className="grid grid-cols-1 gap-4">
                   {[
-                    { value: 'wholesale', label: 'Wholesale', desc: 'Bulk purchasing' }
+                    { value: 'wholesaler', label: 'Wholesale', desc: 'Bulk purchasing' }
                   ].map(type => (
                     <label key={type.value} className="cursor-pointer">
                       <input
@@ -350,8 +351,9 @@ export default function ApplicationPage() {
 
               <div className="mt-8 p-6 rounded-lg" style={{ background: "#FFFBEB", border: "1px solid #FDE68A" }}>
                 <p className="text-sm" style={{ color: "#92400E", fontFamily: "'Inter', sans-serif", lineHeight: "1.6" }}>
-                  <strong>Note:</strong> After submission, our team will review your application within 2-3 business days. 
-                  You will receive an email notification once your application has been reviewed.
+                  <strong>Note:</strong> After submission, your application will be sent to our admin team for review. 
+                  You will receive an email notification once your application has been approved or if we need additional information. 
+                  Upon approval, wholesale pricing will be automatically enabled for your account.
                 </p>
               </div>
             </form>

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { Helmet } from 'react-helmet-async'
 import { Package, ChevronDown, ChevronUp, Search, Truck, Download } from 'lucide-react'
 import { useAuthStore } from '../store/authStore'
-import api from '../services/apiClient'
+import { supabase } from '../lib/supabase'
 import { formatINR, formatDate } from '../utils/format'
 import { generateBrandedInvoice } from '../utils/brandedInvoiceGenerator'
 import toast from 'react-hot-toast'
@@ -127,7 +127,16 @@ function OrderCard({ order }) {
                     )}
                     <div className="flex-1 min-w-0">
                       <p className="text-[#1C1006] text-sm font-medium truncate">{item.products?.name || 'Product'}</p>
-                      {item.products?.custom_id && <p className="text-[#5D3A1A] text-xs font-mono">{item.products.custom_id}</p>}
+                      <div className="flex items-center gap-2">
+                        {item.products?.display_product_id && (
+                          <span className="text-[#CA2A31] text-xs font-mono font-bold bg-[#FFF0F0] px-1.5 py-0.5 rounded">
+                            {item.products.display_product_id}
+                          </span>
+                        )}
+                        {item.products?.custom_id && (
+                          <span className="text-[#5D3A1A] text-xs">SKU: {item.products.custom_id}</span>
+                        )}
+                      </div>
                       <p className="text-[#8B6A4A] text-xs">Qty: {item.quantity} &middot; {formatINR(item.price)} each</p>
                     </div>
                     <p className="text-[#5D3A1A] font-semibold text-sm flex-shrink-0">{formatINR(item.quantity * item.price)}</p>
@@ -160,14 +169,16 @@ function OrderCard({ order }) {
                 )}
               </div>
 
-              {/* Download Invoice Button */}
-              <button
-                onClick={() => generateInvoice(order, addr)}
-                className="w-full flex items-center justify-center gap-2 bg-[#5D3A1A] text-white rounded-xl py-3 text-sm font-semibold hover:bg-[#7A4E28] transition-all"
-              >
-                <Download size={16} />
-                Download Invoice
-              </button>
+              {/* Download Invoice Button - Only show when order is delivered */}
+              {order.order_status === 'delivered' && (
+                <button
+                  onClick={() => generateInvoice(order, addr)}
+                  className="w-full flex items-center justify-center gap-2 bg-[#5D3A1A] text-white rounded-xl py-3 text-sm font-semibold hover:bg-[#7A4E28] transition-all"
+                >
+                  <Download size={16} />
+                  Download Invoice
+                </button>
+              )}
 
             </div>
           </motion.div>
@@ -185,15 +196,36 @@ export default function OrdersPage() {
 
   useEffect(() => {
     if (!user) return
-    api.orders.getAll({ include: 'items,products' })
-      .then(response => {
-        setOrders(response.data || [])
-        setLoading(false)
-      })
-      .catch(error => {
+    // Fetch user's orders using the my-orders endpoint
+    const fetchOrders = async () => {
+      try {
+        const token = await supabase.auth.getSession().then(res => res.data.session?.access_token)
+        if (!token) {
+          setLoading(false)
+          return
+        }
+
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/orders/my-orders?include=items,products`, {
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        })
+        
+        const data = await response.json()
+        if (response.ok) {
+          setOrders(data.data || [])
+        } else {
+          console.error('Failed to load orders:', data.message || data.error)
+        }
+      } catch (error) {
         console.error('Failed to load orders:', error)
+      } finally {
         setLoading(false)
-      })
+      }
+    }
+    
+    fetchOrders()
   }, [user])
 
   const filtered = orders.filter(o => {

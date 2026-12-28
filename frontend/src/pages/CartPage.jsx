@@ -198,7 +198,6 @@ export default function CartPage() {
                         src={mediaUrl || fallback}
                         alt={product.name}
                         className="w-20 h-20 object-cover rounded-lg"
-                        onError={e => { e.target.src = fallback }}
                       />
                     )}
                   </Link>

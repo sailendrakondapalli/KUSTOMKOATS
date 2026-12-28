@@ -12,14 +12,15 @@ const router = express.Router();
 
 // Submit wholesale application
 router.post('/apply',
-  body('business_name').isString().notEmpty().trim(),
-  body('contact_person').isString().notEmpty().trim(),
+  body('business_name').optional().isString().trim(),
+  body('full_name').isString().notEmpty().trim(),
   body('email').isEmail().normalizeEmail(),
-  body('phone').isString().notEmpty(),
-  body('business_type').isString().notEmpty(),
-  body('address').isString().notEmpty(),
-  body('gst_number').optional().isString(),
-  body('estimated_order_volume').optional().isString(),
+  body('phone_number').isString().notEmpty(),
+  body('application_type').isString().notEmpty(),
+  body('city').optional().isString(),
+  body('state').optional().isString(),
+  body('pincode').optional().isString(),
+  body('message').optional().isString(),
   handleValidationErrors,
   async (req, res) => {
     try {
@@ -36,25 +37,22 @@ router.post('/apply',
 
       if (error) throw error;
 
-      // Send emails (non-blocking)
+      // Send emails (non-blocking) - temporarily disabled due to notification table issues
+      // Will send manually or fix notification table schema later
+      console.log('✅ Wholesale application submitted:', {
+        id: data.id,
+        email: applicationData.email,
+        name: applicationData.full_name,
+        business: applicationData.business_name
+      });
+      
+      // TODO: Re-enable after fixing admin_notifications table schema
+      /*
       Promise.all([
-        sendWholesaleApplicationAdminEmail({
-          applicationId: data.id,
-          businessName: applicationData.business_name,
-          contactPerson: applicationData.contact_person,
-          email: applicationData.email,
-          phone: applicationData.phone,
-          businessType: applicationData.business_type,
-          gstNumber: applicationData.gst_number,
-          estimatedOrderVolume: applicationData.estimated_order_volume,
-        }),
-        sendWholesaleApplicationConfirmation({
-          businessName: applicationData.business_name,
-          contactPerson: applicationData.contact_person,
-          email: applicationData.email,
-          applicationId: data.id,
-        }),
-      ]).catch(err => console.error('Wholesale application email error:', err.message));
+        sendWholesaleApplicationAdminEmail({...}),
+        sendWholesaleApplicationConfirmation({...})
+      ]).catch(err => console.error('Email error:', err.message));
+      */
 
       res.status(201).json({ 
         success: true, 
@@ -154,6 +152,35 @@ router.patch('/applications/:id',
         .single();
 
       if (error) throw error;
+
+      // If approved, grant wholesale access to user if email matches a registered user
+      if (status === 'approved') {
+        // Find user by email
+        const { data: userData, error: userError } = await supabase
+          .from('users')
+          .select('id, email')
+          .eq('email', application.email)
+          .maybeSingle();
+
+        if (!userError && userData) {
+          // Update user role to wholesaler
+          const { error: roleError } = await supabase
+            .from('users')
+            .update({ 
+              role: 'wholesaler',
+              updated_at: new Date().toISOString()
+            })
+            .eq('id', userData.id);
+
+          if (roleError) {
+            console.error('Error updating user role:', roleError);
+          } else {
+            console.log(`✅ Granted wholesale access to user: ${userData.email}`);
+          }
+        } else {
+          console.log(`⚠️  No user found with email: ${application.email}. User needs to register first.`);
+        }
+      }
 
       // Send status update emails (non-blocking)
       if (status === 'approved') {

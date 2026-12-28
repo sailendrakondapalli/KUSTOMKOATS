@@ -3,6 +3,7 @@ import { Helmet } from "react-helmet-async"
 import { Link } from "react-router-dom"
 import { ArrowLeft } from "lucide-react"
 import { supabase } from "../../lib/supabase"
+import PageBanner from "../../components/PageBanner"
 
 const DEFAULTS = {
   hero_title: "WHY PARTNER WITH US",
@@ -40,6 +41,7 @@ export default function WhyPartnerPage() {
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
+        <PageBanner pageIdentifier="wholesale-why-partner" fallback={
         <section className="relative py-20 px-6 lg:px-12 xl:px-20" style={{ background: "#000000" }}>
           <div className="max-w-7xl mx-auto">
             <Link 
@@ -68,6 +70,7 @@ export default function WhyPartnerPage() {
             )}
           </div>
         </section>
+        } />
 
         <section className="py-20 px-6 lg:px-12 xl:px-20">
           <div className="max-w-7xl mx-auto">

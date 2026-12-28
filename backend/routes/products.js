@@ -107,10 +107,28 @@ router.post('/',
   body('category').optional().isString(),
   body('stock').optional().isInt({ min: 0 }),
   body('images').optional().isArray(),
+  body('display_product_id').optional().isString().trim(),
+  body('custom_id').optional().isString().trim(),
   handleValidationErrors,
   async (req, res) => {
     try {
       const productData = req.body;
+
+      // Validate Product ID uniqueness if provided
+      if (productData.display_product_id) {
+        const { data: existing } = await supabase
+          .from('products')
+          .select('id')
+          .eq('display_product_id', productData.display_product_id)
+          .single();
+
+        if (existing) {
+          return res.status(409).json({ 
+            error: 'Product ID already exists',
+            message: `Product ID "${productData.display_product_id}" is already in use. Please use a different SKU or category.`
+          });
+        }
+      }
 
       const { data, error } = await supabase
         .from('products')
@@ -122,7 +140,16 @@ router.post('/',
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        // Check for unique constraint violation
+        if (error.code === '23505' && error.message.includes('display_product_id')) {
+          return res.status(409).json({ 
+            error: 'Product ID already exists',
+            message: 'This Product ID is already in use. Please use a different SKU.'
+          });
+        }
+        throw error;
+      }
 
       res.status(201).json({ 
         success: true, 
@@ -150,11 +177,30 @@ router.put('/:id',
   body('category').optional().isString(),
   body('stock').optional().isInt({ min: 0 }),
   body('status').optional().isIn(['active', 'inactive', 'archived']),
+  body('display_product_id').optional().isString().trim(),
+  body('custom_id').optional().isString().trim(),
   handleValidationErrors,
   async (req, res) => {
     try {
       const { id } = req.params;
       const updates = req.body;
+
+      // Validate Product ID uniqueness if being updated
+      if (updates.display_product_id) {
+        const { data: existing } = await supabase
+          .from('products')
+          .select('id')
+          .eq('display_product_id', updates.display_product_id)
+          .neq('id', id)
+          .single();
+
+        if (existing) {
+          return res.status(409).json({ 
+            error: 'Product ID already exists',
+            message: `Product ID "${updates.display_product_id}" is already in use by another product. Please use a different SKU.`
+          });
+        }
+      }
 
       const { data, error } = await supabase
         .from('products')
@@ -170,6 +216,13 @@ router.put('/:id',
         if (error.code === 'PGRST116') {
           return res.status(404).json({ 
             error: 'Product not found' 
+          });
+        }
+        // Check for unique constraint violation
+        if (error.code === '23505' && error.message.includes('display_product_id')) {
+          return res.status(409).json({ 
+            error: 'Product ID already exists',
+            message: 'This Product ID is already in use. Please use a different SKU.'
           });
         }
         throw error;

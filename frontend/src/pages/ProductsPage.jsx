@@ -8,6 +8,7 @@ import { getSetting } from '../services/settingsService'
 import { useCategoryStore } from '../store/categoryStore'
 import ProductCard from '../components/ProductCard'
 import SkeletonCard from '../components/SkeletonCard'
+import PageBanner from '../components/PageBanner'
 
 const SORT_OPTIONS = [
   { value: 'newest', label: 'Newest First' },
@@ -106,6 +107,7 @@ export default function ProductsPage() {
         <meta name="description" content={`Shop ${category || 'all'} automotive pearls at Kustom Koats. Premium quality with 300+ colors available.`} />
       </Helmet>
 
+      <PageBanner pageIdentifier="products" />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6" style={{ background: "#FFFFFF" }}>
 
         {/* -- TOP BAR ROW 1: Title + result count + view toggle -- */}

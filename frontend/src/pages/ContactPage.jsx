@@ -3,6 +3,7 @@ import { Mail, Phone, Clock, MapPin } from 'lucide-react'
 import { Helmet } from 'react-helmet-async'
 import toast from 'react-hot-toast'
 import api from '../services/apiClient'
+import PageBanner from '../components/PageBanner'
 
 const WHATSAPP_NUMBER = "919043700776"
 
@@ -97,9 +98,8 @@ export default function ContactPage() {
 
       {/* Page wrapper */}
       <div style={{ background: "#FFFFFF", minHeight: "100vh" }}>
-
-        {/* Hero banner */}
-        <div style={{
+        <PageBanner pageIdentifier="contact" fallback={
+          <div style={{
           background: "#000000",
           padding: "80px 24px 60px",
           textAlign: "center",
@@ -136,7 +136,8 @@ export default function ContactPage() {
           }}>
             Have questions about our automotive pearls? We're here to help with product selection, technical support, and orders.
           </p>
-        </div>
+          </div>
+        } />
 
         {/* Main content */}
         <div style={{ maxWidth: "1000px", margin: "0 auto", padding: "48px 24px 80px" }}>

@@ -1,8 +1,11 @@
-import { supabase } from '../../config/supabase.js';
+import { supabase, createUserClient } from '../../config/supabase.js';
 
 export const orderRepository = {
-  async findByUser(userId, limit = 20, offset = 0) {
-    const { data, error, count } = await supabase
+  async findByUser(userId, limit = 20, offset = 0, accessToken = null) {
+    // Use user's token for RLS enforcement if provided
+    const client = accessToken ? createUserClient(accessToken) : supabase;
+    
+    const { data, error, count } = await client
       .from('orders')
       .select('*, order_items(*)', { count: 'exact' })
       .eq('user_id', userId)

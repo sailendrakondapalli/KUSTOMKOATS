@@ -88,7 +88,7 @@ export function checkEligibility(promo, { cartSubtotal, cartCategories, usedIds 
  */
 export async function validatePromoCode({ code, userId, cartSubtotal, cartItems = [], cartCategories = [] }) {
   try {
-    const response = await api.promo.validate(code, cartSubtotal)
+    const response = await api.promo.validate(code, cartSubtotal, userId)
     
     if (!response.success) {
       return { valid: false, message: response.error || 'Invalid promo code' }

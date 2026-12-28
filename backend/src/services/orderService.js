@@ -7,8 +7,8 @@ function generateDisplayOrderId() {
 }
 
 export const OrderService = {
-  async listForUser(userId, { limit = 20, offset = 0 } = {}) {
-    return uow.orders.findByUser(userId, limit, offset);
+  async listForUser(userId, { limit = 20, offset = 0 } = {}, accessToken = null) {
+    return uow.orders.findByUser(userId, limit, offset, accessToken);
   },
 
   async listAll(filters, { limit = 50, offset = 0 } = {}, user) {

@@ -4,8 +4,7 @@ import { Mail, Phone, MapPin, Globe } from 'lucide-react'
 import { CONTACT_INFO } from '../config/contact'
 import api from '../services/apiClient'
 
-// TODO: replace with the real Facebook community URL when provided
-const FACEBOOK_COMMUNITY_URL = 'https://facebook.com/'
+const FACEBOOK_COMMUNITY_URL = 'https://www.facebook.com/share/g/1FG2dbZosN/'
 
 // Fallback links used if the footer_links table is empty or fails to load
 const FALLBACK_PRODUCT_CATEGORIES = [

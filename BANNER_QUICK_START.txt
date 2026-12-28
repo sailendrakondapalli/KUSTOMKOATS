@@ -1,0 +1,179 @@
+═══════════════════════════════════════════════════════════════
+   🎨 BANNER SYSTEM - QUICK START GUIDE
+═══════════════════════════════════════════════════════════════
+
+✅ Backend Server: RUNNING (Page banner routes loaded!)
+✅ Frontend Server: RUNNING
+⏳ Database: Need to run SQL migration
+
+═══════════════════════════════════════════════════════════════
+📋 STEP 1: RUN SQL MIGRATION (DO THIS FIRST!)
+═══════════════════════════════════════════════════════════════
+
+1. Go to: https://supabase.com/dashboard/project/gozoxlueuwnyujvvafdl
+2. Click "SQL Editor" (left sidebar)
+3. Click "New Query"
+4. Open file: database/migrations/migration048_page_banners.sql
+5. Copy ALL the code
+6. Paste in Supabase SQL Editor
+7. Click "RUN" button
+
+═══════════════════════════════════════════════════════════════
+🎯 STEP 2: ACCESS ADMIN PANEL
+═══════════════════════════════════════════════════════════════
+
+Go to: http://localhost:5173/admin/page-banners
+
+You'll see the banner management interface
+
+═══════════════════════════════════════════════════════════════
+➕ STEP 3: ADD YOUR FIRST BANNER
+═══════════════════════════════════════════════════════════════
+
+1. Click "Add Banner" button (green button top right)
+
+2. Fill in the form:
+   ┌─────────────────────────────────────────────────┐
+   │ Page *: [Select: Home Page ▼]                   │
+   │                                                  │
+   │ Banner Image *: [Choose File]                   │
+   │ (Upload your banner image)                      │
+   │                                                  │
+   │ Title: Welcome to Kustom Koats                  │
+   │                                                  │
+   │ Subtitle: Premium Automotive Pearl Coatings     │
+   │                                                  │
+   │ Link URL: /products                             │
+   │                                                  │
+   │ Link Text: Shop Now                             │
+   │                                                  │
+   │ Display Order: 0                                │
+   │                                                  │
+   │ ☑ Active                                        │
+   └─────────────────────────────────────────────────┘
+
+3. Click "Create Banner"
+
+═══════════════════════════════════════════════════════════════
+📄 AVAILABLE PAGES (Choose in "Page" dropdown)
+═══════════════════════════════════════════════════════════════
+
+• Home Page             → Shows on homepage
+• About Page            → Shows on /about
+• Contact Page          → Shows on /contact
+• Products Page         → Shows on /products
+• Category: Xtreme Kolorz   → Shows on category page
+• Category: Xtreme Wrap     → Shows on category page
+• Category: Accessories     → Shows on category page
+
+═══════════════════════════════════════════════════════════════
+✏️ WHAT YOU CAN UPDATE IN ADMIN
+═══════════════════════════════════════════════════════════════
+
+For Each Banner You Can Change:
+
+1. 🖼️ IMAGE
+   - Upload new image
+   - Change image URL
+
+2. 📝 TEXT
+   - Title (main heading)
+   - Subtitle (secondary text)
+
+3. 🔗 BUTTON/LINK
+   - Link URL (where it goes)
+   - Link Text (button label)
+
+4. ⚙️ SETTINGS
+   - Which page to show on
+   - Display order (0 = first)
+   - Active/Inactive toggle
+
+5. 🗑️ DELETE
+   - Remove banner permanently
+
+═══════════════════════════════════════════════════════════════
+🎨 BANNER FEATURES
+═══════════════════════════════════════════════════════════════
+
+✅ Auto-sliding carousel (if multiple banners)
+✅ Navigation arrows (← →)
+✅ Dot indicators
+✅ Responsive (works on mobile)
+✅ Upload images via FTP
+✅ Hide/show without deleting
+
+═══════════════════════════════════════════════════════════════
+🚀 AFTER CREATING BANNERS
+═══════════════════════════════════════════════════════════════
+
+Banners will automatically appear on pages once you:
+1. Create them in admin
+2. Mark them as "Active" ✅
+3. Developer adds <PageBanner /> component to page
+
+(I can help you add the component to specific pages!)
+
+═══════════════════════════════════════════════════════════════
+📊 EXAMPLE USE CASES
+═══════════════════════════════════════════════════════════════
+
+🏠 HOME PAGE BANNER:
+   Title: "Welcome to Kustom Koats"
+   Subtitle: "Premium Automotive Pearl Coatings"
+   Button: "Shop Now" → /products
+
+🎉 SALE BANNER:
+   Title: "50% OFF Summer Sale"
+   Subtitle: "Limited Time on All Colors"
+   Button: "Shop Sale" → /category/xtreme-kolorz
+
+ℹ️ INFO BANNER:
+   Title: "Free Shipping"
+   Subtitle: "On Orders Over $500"
+   Button: "Learn More" → /shipping-policy
+
+═══════════════════════════════════════════════════════════════
+📸 IMAGE RECOMMENDATIONS
+═══════════════════════════════════════════════════════════════
+
+Size: 1920px x 400-600px
+Format: JPG or PNG
+File Size: Under 2MB
+Aspect Ratio: 16:9 or 3:1
+
+═══════════════════════════════════════════════════════════════
+🔧 TROUBLESHOOTING
+═══════════════════════════════════════════════════════════════
+
+❌ Admin page not loading?
+   → Make sure you're logged in as admin
+   → Check backend server is running (it is! ✅)
+
+❌ Can't create banner?
+   → Run SQL migration first (Step 1 above)
+
+❌ Image upload failed?
+   → Try pasting image URL directly instead
+
+═══════════════════════════════════════════════════════════════
+📞 NEED HELP?
+═══════════════════════════════════════════════════════════════
+
+Read full guide: WHERE_TO_ADD_BANNERS_GUIDE.md
+
+Admin Panel: http://localhost:5173/admin/page-banners
+
+Backend API: http://localhost:3001/api/page-banners
+
+═══════════════════════════════════════════════════════════════
+
+✅ SYSTEM STATUS:
+   Backend: Running ✅
+   Frontend: Running ✅
+   Routes: Loaded ✅
+   Database: Need migration ⏳
+
+NEXT STEP: Run SQL migration in Supabase!
+
+═══════════════════════════════════════════════════════════════

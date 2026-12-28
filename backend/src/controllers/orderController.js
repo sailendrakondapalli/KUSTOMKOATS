@@ -11,10 +11,14 @@ import {
 export async function getMyOrders(req, res) {
   try {
     const { limit = 20, offset = 0 } = req.query;
-    const { orders, count } = await OrderService.listForUser(req.user.id, { 
-      limit: parseInt(limit), 
-      offset: parseInt(offset) 
-    });
+    const { orders, count } = await OrderService.listForUser(
+      req.user.id, 
+      { 
+        limit: parseInt(limit), 
+        offset: parseInt(offset) 
+      },
+      req.token // Pass the user's access token for RLS
+    );
 
     res.json({
       success: true,

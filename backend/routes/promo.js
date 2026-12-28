@@ -10,10 +10,11 @@ const router = express.Router();
 router.post('/validate',
   body('code').isString().notEmpty(),
   body('cart_total').optional().isNumeric(),
+  body('user_id').optional().isString(),
   handleValidationErrors,
   async (req, res) => {
     try {
-      const { code, cart_total } = req.body;
+      const { code, cart_total, user_id } = req.body;
 
       const { data, error } = await supabase
         .from('promo_codes')
@@ -27,6 +28,39 @@ router.post('/validate',
           success: false,
           error: 'Invalid promo code' 
         });
+      }
+
+      // Check if this is a first-time user only promo
+      if (data.first_time_user_only) {
+        if (!user_id) {
+          return res.status(400).json({ 
+            success: false,
+            error: 'You must be logged in to use this promo code' 
+          });
+        }
+
+        // Check if user has any completed orders
+        const { data: orders, error: ordersError } = await supabase
+          .from('orders')
+          .select('id')
+          .eq('user_id', user_id)
+          .eq('payment_status', 'paid')
+          .limit(1);
+
+        if (ordersError) {
+          console.error('Error checking user order history:', ordersError);
+          return res.status(500).json({ 
+            success: false,
+            error: 'Failed to validate promo code' 
+          });
+        }
+
+        if (orders && orders.length > 0) {
+          return res.status(400).json({ 
+            success: false,
+            error: 'This promo code is only valid for first-time customers' 
+          });
+        }
       }
 
       // Check date validity
