@@ -572,13 +572,6 @@ function SignatureSeriesSection() {
         <div className="max-w-7xl mx-auto">
           {/* Section Header */}
           <div className="text-center mb-16">
-            {subcategory?.image_url && (
-              <div className="w-full max-h-64 overflow-hidden rounded-xl mb-8">
-                <img src={subcategory.image_url} alt={subcategory.name}
-                  className="w-full h-64 object-cover"
-                  onError={e => e.target.style.display = 'none'} />
-              </div>
-            )}
             <h2 className="text-3xl md:text-5xl font-bold mb-2 tracking-wider uppercase"
               style={{ fontFamily: "'Bebas Neue', sans-serif", color: "#000000", letterSpacing: "3px" }}>
               KUSTOM SIGNATURE SERIES

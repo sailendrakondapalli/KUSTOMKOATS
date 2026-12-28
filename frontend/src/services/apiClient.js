@@ -171,6 +171,11 @@ export const ordersAPI = {
     return apiCall(`/orders${queryString ? `?${queryString}` : ''}`);
   },
   
+  getMyOrders: (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    return apiCall(`/orders/my-orders${queryString ? `?${queryString}` : ''}`);
+  },
+  
   update: (id, updates) => apiCall(`/orders/${id}`, {
     method: 'PUT',
     body: JSON.stringify(updates),

@@ -305,14 +305,16 @@ export default function OrderDetailPage() {
           </div>
         </div>
 
-        {/* Download Invoice Button */}
-        <button
-          onClick={generateInvoice}
-          className="w-full flex items-center justify-center gap-2 bg-[#5D3A1A] text-white rounded-xl py-3 text-sm font-semibold hover:bg-[#7A4E28] transition-all shadow-sm"
-        >
-          <Download size={18} />
-          Download Invoice
-        </button>
+        {/* Download Invoice Button - Only show when payment is successful and order is delivered */}
+        {order.order_status === 'delivered' && order.payment_status === 'paid' && (
+          <button
+            onClick={generateInvoice}
+            className="w-full flex items-center justify-center gap-2 bg-[#5D3A1A] text-white rounded-xl py-3 text-sm font-semibold hover:bg-[#7A4E28] transition-all shadow-sm"
+          >
+            <Download size={18} />
+            Download Invoice
+          </button>
+        )}
       </div>
     </>
   )

@@ -169,8 +169,8 @@ function OrderCard({ order }) {
                 )}
               </div>
 
-              {/* Download Invoice Button - Only show when order is delivered */}
-              {order.order_status === 'delivered' && (
+              {/* Download Invoice Button - Only show when payment is successful and order is delivered */}
+              {order.order_status === 'delivered' && order.payment_status === 'paid' && (
                 <button
                   onClick={() => generateInvoice(order, addr)}
                   className="w-full flex items-center justify-center gap-2 bg-[#5D3A1A] text-white rounded-xl py-3 text-sm font-semibold hover:bg-[#7A4E28] transition-all"

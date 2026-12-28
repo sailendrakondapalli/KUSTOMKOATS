@@ -15,15 +15,15 @@ SELECT
   s.name as subcategory
 FROM products p
 JOIN subcategories s ON p.subcategory_id = s.id
-WHERE s.name ILIKE '%kustom%signature%'
-  OR s.name ILIKE '%custom%signature%'
+WHERE s.name ILIKE '%kustom%sig%'
+  OR s.name ILIKE '%custom%sig%'
 ORDER BY p.created_at;
 
 -- Step 2: Update the subcategory code to KS (if not already set)
 UPDATE subcategories
 SET subcategory_code = 'KS'
-WHERE name ILIKE '%kustom%signature%'
-  OR name ILIKE '%custom%signature%';
+WHERE name ILIKE '%kustom%sig%'
+  OR name ILIKE '%custom%sig%';
 
 -- Step 3: Update all products in Kustom Signatures subcategory
 -- Renumber them based on creation order: KS-001, KS-002, KS-003, etc.
@@ -42,8 +42,8 @@ WITH ranked_products AS (
   FROM products p
   JOIN subcategories s ON p.subcategory_id = s.id
   JOIN categories c ON c.name = p.category
-  WHERE s.name ILIKE '%kustom%signature%'
-     OR s.name ILIKE '%custom%signature%'
+  WHERE s.name ILIKE '%kustom%sig%'
+     OR s.name ILIKE '%custom%sig%'
 )
 UPDATE products p
 SET 
@@ -63,8 +63,8 @@ SELECT
   p.created_at
 FROM products p
 JOIN subcategories s ON p.subcategory_id = s.id
-WHERE s.name ILIKE '%kustom%signature%'
-  OR s.name ILIKE '%custom%signature%'
+WHERE s.name ILIKE '%kustom%sig%'
+  OR s.name ILIKE '%custom%sig%'
 ORDER BY p.created_at;
 
 -- Step 5: Summary
@@ -75,8 +75,8 @@ SELECT
   MAX(p.custom_id) as last_sku
 FROM products p
 JOIN subcategories s ON p.subcategory_id = s.id
-WHERE s.name ILIKE '%kustom%signature%'
-  OR s.name ILIKE '%custom%signature%';
+WHERE s.name ILIKE '%kustom%sig%'
+  OR s.name ILIKE '%custom%sig%';
 
 -- =============================================
 -- NOTES:

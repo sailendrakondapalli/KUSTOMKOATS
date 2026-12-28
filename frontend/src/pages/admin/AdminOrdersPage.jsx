@@ -91,6 +91,7 @@ export default function AdminOrdersPage() {
     if (searchQuery) {
       const query = searchQuery.toLowerCase()
       filtered = filtered.filter(order =>
+        order.display_order_id?.toLowerCase().includes(query) ||
         order.id.toLowerCase().includes(query) ||
         order.guest_name?.toLowerCase().includes(query) ||
         order.guest_email?.toLowerCase().includes(query) ||
@@ -397,7 +398,7 @@ export default function AdminOrdersPage() {
                     <tr key={order.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="text-sm font-medium text-gray-900">
-                          {order.id.slice(0, 8)}...
+                          {order.display_order_id || order.id.slice(0, 8) + '...'}
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -456,7 +457,7 @@ export default function AdminOrdersPage() {
               <div className="sticky top-0 bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between z-10">
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">Order Details</h2>
-                  <p className="text-sm text-gray-500">ID: {selectedOrder.id}</p>
+                  <p className="text-sm text-gray-500">Order ID: {selectedOrder.display_order_id || selectedOrder.id}</p>
                 </div>
                 <button
                   onClick={() => setSelectedOrder(null)}

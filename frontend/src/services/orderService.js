@@ -78,6 +78,23 @@ export async function createPendingOrder({
   orderNotes = null
 }) {
   try {
+    // Generate sequential order ID in KK-OI-### format
+    const { data: lastOrder } = await supabase
+      .from('orders')
+      .select('display_order_id')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single()
+
+    let orderNumber = 1
+    if (lastOrder && lastOrder.display_order_id) {
+      const match = lastOrder.display_order_id.match(/KK-OI-(\d+)/)
+      if (match) {
+        orderNumber = parseInt(match[1]) + 1
+      }
+    }
+    const displayOrderId = `KK-OI-${String(orderNumber).padStart(3, '0')}`
+
     // Insert order into Supabase
     const { data: order, error: orderError } = await supabase
       .from('orders')
@@ -92,7 +109,8 @@ export async function createPendingOrder({
         payment_method: 'razorpay',
         address: JSON.stringify(address),
         razorpay_order_id: razorpayOrderId,
-        order_notes: orderNotes
+        order_notes: orderNotes,
+        display_order_id: displayOrderId
       })
       .select()
       .single()
@@ -166,7 +184,7 @@ export async function saveOrder({ userId, items, total, address, paymentId, orde
 
 export async function fetchUserOrders(userId) {
   try {
-    const response = await api.orders.getAll({ user_id: userId })
+    const response = await api.orders.getMyOrders()
     return response.data || []
   } catch (error) {
     console.error('Error fetching user orders:', error)

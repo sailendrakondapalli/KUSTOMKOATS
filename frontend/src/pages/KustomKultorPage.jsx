@@ -87,32 +87,14 @@ export default function KustomKultorPage() {
           <div className="max-w-7xl mx-auto px-6 lg:px-12 xl:px-20">
             <div className="flex flex-wrap gap-3 justify-center">
               <button
-                onClick={() => setSelectedCategory("all")}
-                className={`px-6 py-2 rounded-lg font-medium transition-all ${
-                  selectedCategory === "all" ? "" : "hover:scale-105"
-                }`}
+                className="px-6 py-2 rounded-lg font-medium"
                 style={{
-                  background: selectedCategory === "all" ? "#CA2A31" : "#F8F8F8",
-                  color: selectedCategory === "all" ? "#FFFFFF" : "#333333"
+                  background: "#CA2A31",
+                  color: "#FFFFFF"
                 }}
               >
                 All Posts
               </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setSelectedCategory(cat.slug)}
-                  className={`px-6 py-2 rounded-lg font-medium transition-all ${
-                    selectedCategory === cat.slug ? "" : "hover:scale-105"
-                  }`}
-                  style={{
-                    background: selectedCategory === cat.slug ? cat.color : "#F8F8F8",
-                    color: selectedCategory === cat.slug ? "#FFFFFF" : "#333333"
-                  }}
-                >
-                  {cat.name}
-                </button>
-              ))}
             </div>
           </div>
         </section>
