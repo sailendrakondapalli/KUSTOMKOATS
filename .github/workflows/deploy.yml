@@ -1,11 +1,13 @@
 name: Deploy Frontend to Hostinger
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - database-and-backend-organization
     paths:
       - 'frontend/**'
+      - '.github/workflows/deploy.yml'
 
 jobs:
   deploy:
@@ -18,7 +20,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
 
@@ -28,12 +30,18 @@ jobs:
 
       - name: Create .env.production
         working-directory: frontend
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_ADMIN_EMAIL: ${{ secrets.VITE_ADMIN_EMAIL }}
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+          VITE_RAZORPAY_KEY_ID: ${{ secrets.VITE_RAZORPAY_KEY_ID }}
         run: |
-          echo "VITE_SUPABASE_URL=${{ secrets.VITE_SUPABASE_URL }}" >> .env.production
-          echo "VITE_SUPABASE_ANON_KEY=${{ secrets.VITE_SUPABASE_ANON_KEY }}" >> .env.production
-          echo "VITE_ADMIN_EMAIL=${{ secrets.VITE_ADMIN_EMAIL }}" >> .env.production
-          echo "VITE_API_URL=${{ secrets.VITE_API_URL }}" >> .env.production
-          echo "VITE_RAZORPAY_KEY_ID=${{ secrets.VITE_RAZORPAY_KEY_ID }}" >> .env.production
+          echo "VITE_SUPABASE_URL=$VITE_SUPABASE_URL" > .env.production
+          echo "VITE_SUPABASE_ANON_KEY=$VITE_SUPABASE_ANON_KEY" >> .env.production
+          echo "VITE_ADMIN_EMAIL=$VITE_ADMIN_EMAIL" >> .env.production
+          echo "VITE_API_URL=$VITE_API_URL" >> .env.production
+          echo "VITE_RAZORPAY_KEY_ID=$VITE_RAZORPAY_KEY_ID" >> .env.production
 
       - name: Build
         run: npm run build
@@ -45,6 +53,7 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
           local-dir: frontend/dist/
           server-dir: public_html/
           dangerous-clean-slate: false
@@ -52,3 +61,21 @@ jobs:
             **/.git*
             **/.git*/**
             **/node_modules/**
+            **/send-email.php
+
+      - name: Verify SMTP Gateway
+        run: |
+          STATUS=$(curl -sS --max-time 30 \
+            -o /tmp/smtp-response.json \
+            -w "%{http_code}" \
+            https://www.kustomkoats.in/send-email.php)
+
+          if [ "$STATUS" != "405" ]; then
+            echo "ERROR: SMTP gateway is unavailable. HTTP $STATUS"
+            exit 1
+          fi
+
+          jq -e '.success == false and .error == "Method not allowed"' \
+            /tmp/smtp-response.json
+
+          echo "SMTP gateway verification successful"
