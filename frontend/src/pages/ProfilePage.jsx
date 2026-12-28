@@ -295,7 +295,7 @@ export default function ProfilePage() {
                   >
                     <div className="flex items-start justify-between mb-3">
                       <div>
-                        <p className="text-xs text-[#8B6A4A]">Order #{order.razorpay_order_id || order.id.slice(0, 8)}</p>
+                        <p className="text-xs text-[#8B6A4A]">Order {order.display_order_id || '#' + order.id.slice(0, 8)}</p>
                         <p className="text-xs text-[#8B6A4A] mt-0.5">
                           {new Date(order.created_at).toLocaleDateString('en-IN', { 
                             day: 'numeric', 

@@ -56,7 +56,7 @@ export default function OrderSuccessPage() {
         <p className="text-[#4B3420]">Thank you for your purchase</p>
         {order && (
           <p className="text-sm text-[#8B6A4A] mt-2">
-            Order ID: <span className="font-mono">{order.id.slice(0, 8)}...</span>
+            Order ID: <span className="font-mono">{order.display_order_id || order.id.slice(0, 8) + '...'}</span>
           </p>
         )}
       </motion.div>

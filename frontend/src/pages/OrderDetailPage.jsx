@@ -136,7 +136,7 @@ export default function OrderDetailPage() {
   return (
     <>
       <Helmet>
-        <title>Order #{order.razorpay_order_id || order.id.slice(0, 8)} - Kustom Koats</title>
+        <title>Order {order.display_order_id || '#' + order.id.slice(0, 8)} - Kustom Koats</title>
       </Helmet>
 
       <div className="max-w-4xl mx-auto px-4 pt-20 pb-12">
@@ -154,7 +154,7 @@ export default function OrderDetailPage() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
             <div>
               <h1 className="text-2xl font-bold text-[#1C1006]" style={{ fontFamily: 'Georgia, serif' }}>
-                Order #{order.razorpay_order_id || order.id.slice(0, 8)}
+                Order {order.display_order_id || '#' + order.id.slice(0, 8)}
               </h1>
               <p className="text-sm text-[#8B6A4A] mt-1 flex items-center gap-2">
                 <Calendar size={14} />
