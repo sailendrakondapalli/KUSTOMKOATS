@@ -54,6 +54,9 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ftps
+          port: 21
+          timeout: 120000
+          log-level: verbose
           local-dir: frontend/dist/
           server-dir: public_html/
           dangerous-clean-slate: false
@@ -71,7 +74,7 @@ jobs:
             https://www.kustomkoats.in/send-email.php)
 
           if [ "$STATUS" != "405" ]; then
-            echo "ERROR: SMTP gateway is unavailable. HTTP $STATUS"
+            echo "ERROR: SMTP gateway unavailable. HTTP $STATUS"
             exit 1
           fi
 
