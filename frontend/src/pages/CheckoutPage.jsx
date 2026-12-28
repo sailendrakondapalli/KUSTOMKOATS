@@ -533,10 +533,23 @@ export default function CheckoutPage() {
         // Apply discount only to first group
         const groupTotal = groupSubtotal + (isFirstGroup ? shipping : 0) - (isFirstGroup ? discount : 0)
 
-        // Generate sequential order ID: NS0-001, NS0-002 / NS1-001, NS1-002
-        const { data: seqData, error: seqErr } = await supabase.rpc("get_next_series_number", { p_series: series })
-        if (seqErr) throw seqErr
-        const displayOrderId = `${series}-${String(seqData).padStart(3, "0")}`
+        // Generate sequential order ID in KK-OI-### format
+        // Query for the last order to get the next number
+        const { data: lastOrder } = await supabase
+          .from('orders')
+          .select('display_order_id')
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .single()
+
+        let orderNumber = 1
+        if (lastOrder && lastOrder.display_order_id) {
+          const match = lastOrder.display_order_id.match(/KK-OI-(\d+)/)
+          if (match) {
+            orderNumber = parseInt(match[1]) + 1
+          }
+        }
+        const displayOrderId = `KK-OI-${String(orderNumber).padStart(3, '0')}`
 
         const { data: order, error: orderErr } = await supabase.from("orders").insert({
           user_id: user.id,
@@ -547,7 +560,6 @@ export default function CheckoutPage() {
           upi_ref: upiRef.trim(),
           address: JSON.stringify(addr),
           order_status: "pending",
-          order_series: series,
           display_order_id: displayOrderId,
         }).select().single()
         if (orderErr) throw orderErr
