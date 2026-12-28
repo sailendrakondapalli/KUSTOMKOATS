@@ -39,21 +39,31 @@ export async function verifyRazorpayPayment({
   order_id 
 }) {
   try {
-    const { data, error } = await supabase.functions.invoke('verify-razorpay-payment', {
-      body: {
+    // Use backend API instead of edge function
+    const { data: { session } } = await supabase.auth.getSession()
+    if (!session?.access_token) {
+      throw new Error('Not authenticated')
+    }
+
+    const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api'
+    const response = await fetch(`${API_BASE}/payment/verify`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
         razorpay_order_id,
         razorpay_payment_id,
         razorpay_signature,
         order_id
-      }
+      })
     })
     
-    if (error) {
-      throw new Error(error.message || 'Failed to verify payment')
-    }
+    const data = await response.json()
     
-    if (!data.success) {
-      throw new Error(data.error || 'Payment verification failed')
+    if (!response.ok || !data.success) {
+      throw new Error(data.message || data.error || 'Payment verification failed')
     }
     
     return data
