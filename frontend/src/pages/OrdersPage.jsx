@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Helmet } from 'react-helmet-async'
 import { Package, ChevronDown, ChevronUp, Search, Truck, Download } from 'lucide-react'
@@ -37,8 +37,20 @@ async function generateInvoice(order, addr) {
   }
 }
 
-function OrderCard({ order }) {
-  const [open, setOpen] = useState(false)
+function OrderCard({ order, initialOpen = false }) {
+  const [open, setOpen] = useState(initialOpen)
+  
+  // Auto-scroll to this order if initially open
+  useEffect(() => {
+    if (initialOpen) {
+      setTimeout(() => {
+        document.getElementById(`order-${order.id}`)?.scrollIntoView({ 
+          behavior: 'smooth', 
+          block: 'center' 
+        })
+      }, 100)
+    }
+  }, [initialOpen, order.id])
   const badge = getStatusBadge(order)
   const addr = (() => { try { return typeof order.address === 'object' ? order.address : JSON.parse(order.address || '{}') } catch { return {} } })()
   const orderId = order.display_order_id || '#' + String(order.id).slice(-6).toUpperCase()
@@ -49,8 +61,12 @@ function OrderCard({ order }) {
   const isPending = order.payment_status === 'pending_verification'
 
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-      className="bg-white border border-[#E5D8C8] rounded-2xl overflow-hidden shadow-sm">
+    <motion.div 
+      id={`order-${order.id}`}
+      initial={{ opacity: 0, y: 10 }} 
+      animate={{ opacity: 1, y: 0 }}
+      className="bg-white border border-[#E5D8C8] rounded-2xl overflow-hidden shadow-sm"
+    >
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 cursor-pointer hover:bg-[#FAFAFA] transition-colors"
         onClick={() => setOpen(o => !o)}>
@@ -193,6 +209,11 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  
+  // Get order ID from URL (either ?order=ID or #ID)
+  const highlightOrderId = searchParams.get('order') || location.hash.replace('#', '')
 
   useEffect(() => {
     if (!user) return
@@ -214,6 +235,14 @@ export default function OrdersPage() {
         
         const data = await response.json()
         if (response.ok) {
+          // Debug: Log the first order's structure
+          if (data.data && data.data.length > 0) {
+            console.log('🔍 First order structure:', data.data[0])
+            if (data.data[0].order_items && data.data[0].order_items.length > 0) {
+              console.log('🔍 First order item:', data.data[0].order_items[0])
+              console.log('🔍 Product data:', data.data[0].order_items[0].products)
+            }
+          }
           setOrders(data.data || [])
         } else {
           console.error('Failed to load orders:', data.message || data.error)
@@ -277,7 +306,13 @@ export default function OrdersPage() {
           </div>
         ) : (
           <div className="space-y-4">
-            {filtered.map(order => <OrderCard key={order.id} order={order} />)}
+            {filtered.map(order => (
+              <OrderCard 
+                key={order.id} 
+                order={order} 
+                initialOpen={highlightOrderId && (order.id === highlightOrderId || order.display_order_id === highlightOrderId)}
+              />
+            ))}
           </div>
         )}
       </div>

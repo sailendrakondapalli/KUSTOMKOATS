@@ -19,7 +19,7 @@ router.get('/my-orders',
 
       const { data, error, count } = await supabase
         .from('orders')
-        .select('*, order_items(*)', { count: 'exact' })
+        .select('*, order_items(*, products(*))', { count: 'exact' })
         .eq('user_id', req.user.id)
         .range(offset, offset + limit - 1)
         .order('created_at', { ascending: false });

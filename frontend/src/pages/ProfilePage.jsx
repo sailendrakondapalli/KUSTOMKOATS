@@ -253,11 +253,19 @@ export default function ProfilePage() {
           )}
         </div>
 
-        {/* My Orders */}
+        {/* My Orders - Preview with link to orders page */}
         <div className="bg-white border border-[#E5D8C8] rounded-2xl p-6 shadow-sm">
-          <h2 className="text-[#5D3A1A] font-semibold flex items-center gap-2 mb-4">
-            <Package size={16} /> My Orders
-          </h2>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-[#5D3A1A] font-semibold flex items-center gap-2">
+              <Package size={16} /> My Orders
+            </h2>
+            <button
+              onClick={() => navigate('/orders')}
+              className="text-sm text-[#CA2A31] hover:underline font-medium"
+            >
+              View All →
+            </button>
+          </div>
 
           {loadingOrders ? (
             <div className="flex justify-center py-8">
@@ -276,7 +284,7 @@ export default function ProfilePage() {
             </div>
           ) : (
             <div className="space-y-3">
-              {orders.map(order => {
+              {orders.slice(0, 3).map(order => {
                 const statusColors = {
                   pending: { bg: '#FEF3C7', text: '#92400E', label: 'Pending' },
                   confirmed: { bg: '#DBEAFE', text: '#1E40AF', label: 'Confirmed' },
@@ -291,7 +299,7 @@ export default function ProfilePage() {
                   <div
                     key={order.id}
                     className="border border-[#E5D8C8] rounded-xl p-4 hover:border-[#5D3A1A]/40 hover:bg-[#FAFAFA] transition-all cursor-pointer"
-                    onClick={() => navigate(`/orders/${order.id}`)}
+                    onClick={() => navigate(`/orders?order=${order.display_order_id || order.id}`)}
                   >
                     <div className="flex items-start justify-between mb-3">
                       <div>
@@ -353,6 +361,14 @@ export default function ProfilePage() {
                   </div>
                 )
               })}
+              {orders.length > 3 && (
+                <button
+                  onClick={() => navigate('/orders')}
+                  className="w-full py-2 text-sm text-[#CA2A31] hover:bg-[#FEF3F3] rounded-lg transition-all font-medium"
+                >
+                  View all {orders.length} orders →
+                </button>
+              )}
             </div>
           )}
         </div>
