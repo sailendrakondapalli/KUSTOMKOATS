@@ -7,7 +7,7 @@ export const orderRepository = {
     
     const { data, error, count } = await client
       .from('orders')
-      .select('*, order_items(*)', { count: 'exact' })
+      .select('*, order_items(*, products(*))', { count: 'exact' })
       .eq('user_id', userId)
       .range(offset, offset + limit - 1)
       .order('created_at', { ascending: false });

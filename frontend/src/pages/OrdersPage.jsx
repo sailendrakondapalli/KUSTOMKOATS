@@ -211,6 +211,7 @@ export default function OrdersPage() {
   const [search, setSearch] = useState('')
   const [searchParams] = useSearchParams()
   const location = useLocation()
+  const [refreshKey, setRefreshKey] = useState(0) // Force refresh trigger
   
   // Get order ID from URL (either ?order=ID or #ID)
   const highlightOrderId = searchParams.get('order') || location.hash.replace('#', '')
@@ -226,23 +227,18 @@ export default function OrdersPage() {
           return
         }
 
-        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/orders/my-orders?include=items,products`, {
+        // Add timestamp to prevent caching
+        const timestamp = Date.now()
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/orders/my-orders?_t=${timestamp}`, {
           headers: {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
-          }
+          },
+          cache: 'no-store' // Prevent browser caching
         })
         
         const data = await response.json()
         if (response.ok) {
-          // Debug: Log the first order's structure
-          if (data.data && data.data.length > 0) {
-            console.log('🔍 First order structure:', data.data[0])
-            if (data.data[0].order_items && data.data[0].order_items.length > 0) {
-              console.log('🔍 First order item:', data.data[0].order_items[0])
-              console.log('🔍 Product data:', data.data[0].order_items[0].products)
-            }
-          }
           setOrders(data.data || [])
         } else {
           console.error('Failed to load orders:', data.message || data.error)
@@ -255,7 +251,7 @@ export default function OrdersPage() {
     }
     
     fetchOrders()
-  }, [user])
+  }, [user, refreshKey]) // Add refreshKey as dependency
 
   const filtered = orders.filter(o => {
     if (!search.trim()) return true
@@ -270,7 +266,16 @@ export default function OrdersPage() {
         <title>My Orders - Royal Hoof</title>
       </Helmet>
       <div className="max-w-2xl mx-auto px-4 py-8">
-        <h1 className="text-3xl font-bold text-[#1C1006] mb-6" style={{ fontFamily: 'Georgia, serif' }}>My Orders</h1>
+        <div className="flex items-center justify-between mb-6">
+          <h1 className="text-3xl font-bold text-[#1C1006]" style={{ fontFamily: 'Georgia, serif' }}>My Orders</h1>
+          <button 
+            onClick={() => { setLoading(true); setRefreshKey(k => k + 1); }}
+            className="px-4 py-2 bg-[#5D3A1A] text-white rounded-lg text-sm font-semibold hover:bg-[#7A4E28] transition-all"
+            disabled={loading}
+          >
+            {loading ? 'Refreshing...' : '🔄 Refresh Orders'}
+          </button>
+        </div>
 
         {/* Search */}
         <div className="relative mb-6">
