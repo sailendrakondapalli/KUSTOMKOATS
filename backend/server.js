@@ -11,6 +11,7 @@ import v1Router from './src/routes/v1/index.js';
 // ── Legacy routes (preserved for frontend backwards-compat) ──
 import authRoutes from './src/routes/auth.js';
 import productsRoutes from './src/routes/products.js';
+import productsBulkRoutes from './src/routes/productsBulk.js';
 import cartRoutes from './src/routes/cart.js';
 import categoriesRoutes from './src/routes/categories.js';
 import ordersRoutes from './src/routes/orders.js';
@@ -114,6 +115,7 @@ app.use('/api/v1', v1Router);
 // API routes — legacy (backwards-compatible)
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productsRoutes);
+app.use('/api/products-bulk', productsBulkRoutes);
 app.use('/api/orders', ordersRoutes);
 app.use('/api/promo', promoRoutes);
 app.use('/api/wholesale', wholesaleRoutes);
@@ -136,6 +138,7 @@ app.use('/api/page-banners', pageBannersRoutes);
 console.log('[SERVER] ✅ FTP routes registered at /api/ftp');
 console.log('[SERVER] ✅ Email routes registered at /api/emails');
 console.log('[SERVER] ✅ Product media routes registered at /api/product-media');
+console.log('[SERVER] ✅ Product bulk operations registered at /api/products-bulk');
 console.log('[SERVER] ✅ Payment notification routes registered at /api/internal/notifications');
 console.log('[SERVER] ✅ Payment routes registered at /api/payment');
 console.log('[SERVER] ✅ Page banners routes registered at /api/page-banners');

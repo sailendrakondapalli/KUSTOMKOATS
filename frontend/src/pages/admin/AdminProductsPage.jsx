@@ -841,7 +841,7 @@ function DiscountRulesSection({ discountRules, onChange }) {
             📋 Active Discount Rule (Cumulative):
           </div>
           {discountRules.slice(0, 1).filter(r => r.quantity_ml && r.discount_percent).map((rule) => (
-            <div key={idx} style={{ fontSize: '0.75rem', color: '#0369A1', marginTop: 4 }}>
+            <div key="active-primary-discount-rule" style={{ fontSize: '0.75rem', color: '#0369A1', marginTop: 4 }}>
               • Every {rule.quantity_ml}ml unit: {rule.discount_percent}% discount
             </div>
           ))}
@@ -2182,6 +2182,7 @@ function ProductsTab({ products, categories, onRefresh }) {
   const [showForm, setShowForm] = useState(false)
   const [editData, setEditData] = useState(null)
   const [deleting, setDeleting] = useState(null)
+  const [deleteConfirmation, setDeleteConfirmation] = useState(null)
   const [selected, setSelected] = useState(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -2226,13 +2227,8 @@ function ProductsTab({ products, categories, onRefresh }) {
     setShowForm(true)
   }
 
-  const handleDelete = async (id, name) => {
-    if (!window.confirm(`Delete "${name}"? This cannot be undone.`)) return
-    setDeleting(id)
-    const { error } = await supabase.from('products').delete().eq('id', id)
-    if (error) toast.error(error.message)
-    else { toast.success('Product deleted'); onRefresh() }
-    setDeleting(null)
+  const handleDelete = (id, name) => {
+    setDeleteConfirmation({ type: 'single', id, name })
   }
 
   const filteredIds = filtered.map(p => p.id)
@@ -2251,14 +2247,31 @@ function ProductsTab({ products, categories, onRefresh }) {
     setSelected(prev => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next })
   }
 
-  const handleBulkDelete = async () => {
+  const handleBulkDelete = () => {
     const count = selected.size
-    if (!window.confirm(`Delete ${count} selected product${count > 1 ? 's' : ''}? This cannot be undone.`)) return
+    if (!count) return
+    setDeleteConfirmation({ type: 'bulk', count })
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteConfirmation) return
+    const confirmation = deleteConfirmation
+    setDeleteConfirmation(null)
+
+    if (confirmation.type === 'single') {
+      setDeleting(confirmation.id)
+      const { error } = await supabase.from('products').delete().eq('id', confirmation.id)
+      if (error) toast.error(error.message)
+      else { toast.success('Product deleted'); onRefresh() }
+      setDeleting(null)
+      return
+    }
+
     setBulkDeleting(true)
     const ids = [...selected]
     const { error } = await supabase.from('products').delete().in('id', ids)
     if (error) toast.error(error.message)
-    else { toast.success(`${count} product${count > 1 ? 's' : ''} deleted`); setSelected(new Set()); onRefresh() }
+    else { toast.success(`${confirmation.count} product${confirmation.count > 1 ? 's' : ''} deleted`); setSelected(new Set()); onRefresh() }
     setBulkDeleting(false)
   }
 
@@ -2309,6 +2322,55 @@ function ProductsTab({ products, categories, onRefresh }) {
 
   return (
     <div>
+      {deleteConfirmation && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-confirmation-title"
+          onClick={e => { if (e.target === e.currentTarget && !deleting && !bulkDeleting) setDeleteConfirmation(null) }}
+          style={{ position: 'fixed', inset: 0, zIndex: 2000, background: 'rgba(0, 0, 0, 0.58)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+        >
+          <div style={{ width: '100%', maxWidth: 440, background: '#FFFFFF', borderRadius: 14, border: '1px solid #E5E5E5', boxShadow: '0 24px 70px rgba(0, 0, 0, 0.28)', overflow: 'hidden' }}>
+            <div style={{ height: 5, background: '#CA2A31' }} />
+            <div style={{ padding: '24px 24px 18px' }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+                <div style={{ width: 42, height: 42, flexShrink: 0, borderRadius: '50%', background: '#FFF0F0', color: '#CA2A31', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <AlertCircle size={22} />
+                </div>
+                <div>
+                  <h3 id="delete-confirmation-title" style={{ margin: 0, color: '#111111', fontFamily: "'Rajdhani', sans-serif", fontSize: '1.25rem', fontWeight: 700 }}>
+                    Confirm Product Deletion
+                  </h3>
+                  <p style={{ margin: '8px 0 0', color: '#555555', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem', lineHeight: 1.55 }}>
+                    {deleteConfirmation.type === 'single'
+                      ? <>Delete <strong style={{ color: '#111111' }}>“{deleteConfirmation.name}”</strong>?</>
+                      : <>Delete <strong style={{ color: '#111111' }}>{deleteConfirmation.count} selected product{deleteConfirmation.count > 1 ? 's' : ''}</strong>?</>}
+                    <br />This action cannot be undone.
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div style={{ padding: '14px 24px 20px', display: 'flex', justifyContent: 'flex-end', gap: 10, borderTop: '1px solid #F0F0F0', background: '#FAFAFA' }}>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmation(null)}
+                disabled={deleting || bulkDeleting}
+                style={{ padding: '9px 18px', border: '1px solid #D8D8D8', borderRadius: 7, background: '#FFFFFF', color: '#555555', fontFamily: "'Inter', sans-serif", fontSize: '0.8125rem', fontWeight: 600, cursor: deleting || bulkDeleting ? 'not-allowed' : 'pointer', opacity: deleting || bulkDeleting ? 0.6 : 1 }}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                disabled={deleting || bulkDeleting}
+                style={{ padding: '9px 18px', border: 'none', borderRadius: 7, background: deleting || bulkDeleting ? '#E6A0A3' : '#CA2A31', color: '#FFFFFF', fontFamily: "'Inter', sans-serif", fontSize: '0.8125rem', fontWeight: 700, cursor: deleting || bulkDeleting ? 'not-allowed' : 'pointer', minWidth: 92 }}
+              >
+                {deleting || bulkDeleting ? 'Deleting…' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Controls */}
       <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 180 }}>

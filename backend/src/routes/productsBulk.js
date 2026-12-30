@@ -72,7 +72,7 @@ const calculateVariantPrice = (quantityName, basePrice, discountRules, priceType
   let calculated = (quantity / baseQuantity) * baseAmount
   let discountPercent = 0
 
-  discountRules
+  discountRules.slice(0, 1)
     .filter((rule) => toNumber(rule.quantity_ml) && toNumber(rule.discount_percent))
     .sort((a, b) => toNumber(a.quantity_ml) - toNumber(b.quantity_ml))
     .forEach((rule) => {
@@ -105,36 +105,73 @@ const categoryCode = {
   Wholesale: 'WS',
 }
 
-const generateSku = async (subcategoryCode) => {
-  if (!subcategoryCode) return null
+const subcategoryCode = {
+  'Kustom Signature': 'KS',
+  'Real Candy': 'RC',
+  'Mono X': 'MX',
+  'Metal X': 'ML',
+  'Prism X': 'PX',
+  'Carbon X': 'CX',
+  'Shift X': 'SX',
+  'OEM X': 'OX',
+  'Hyper X': 'HX',
+}
+const VALID_SUBCATEGORY_NAMES = Object.keys(subcategoryCode)
 
-  const { data: subcategory } = await supabase
-    .from('subcategories')
-    .select('id, subcategory_code, category_id, categories(name, category_code)')
-    .eq('subcategory_code', subcategoryCode)
-    .single()
+const getSubcategoryCode = (subcategoryName, existingCode = '') => {
+  const normalizedName = toText(subcategoryName)
+  const configuredCode = Object.entries(subcategoryCode).find(
+    ([name]) => name.toLowerCase() === normalizedName.toLowerCase(),
+  )?.[1]
+  return configuredCode || toText(existingCode).toUpperCase()
+}
 
-  if (!subcategory) return null
+const generateSku = async (subcategoryCodeValue, subcategoryId = null) => {
+  if (!subcategoryCodeValue && !subcategoryId) return null
+
+  let resolvedSubcategoryId = subcategoryId
+  if (!resolvedSubcategoryId && subcategoryCodeValue) {
+    const { data: subcategory } = await supabase
+      .from('subcategories')
+      .select('id')
+      .eq('subcategory_code', subcategoryCodeValue)
+      .single()
+    resolvedSubcategoryId = subcategory?.id || null
+  }
+
+  if (!resolvedSubcategoryId) return null
 
   const { data: existing } = await supabase
     .from('products')
     .select('custom_id')
-    .eq('subcategory_id', subcategory.id)
+    .eq('subcategory_id', resolvedSubcategoryId)
     .not('custom_id', 'is', null)
-    .order('created_at', { ascending: false })
-    .limit(1)
+  const prefix = `${subcategoryCodeValue}-`.toUpperCase()
+  const maxExistingNumber = (existing || []).reduce((max, product) => {
+    const customId = toText(product.custom_id).toUpperCase()
+    if (!customId.startsWith(prefix)) return max
+    const number = Number(customId.slice(prefix.length))
+    return Number.isInteger(number) && number > max ? number : max
+  }, 0)
 
-  let nextNumber = 1
-  const lastSku = existing?.[0]?.custom_id
-  const match = lastSku?.match(/-(\d+)$/)
-  if (match) nextNumber = Number(match[1]) + 1
+  const nextNumber = maxExistingNumber + 1
 
-  const catName = subcategory.categories?.name
-  const catCode = subcategory.categories?.category_code || categoryCode[catName] || 'XX'
-  return `KK-${catCode}-${subcategoryCode}-${String(nextNumber).padStart(3, '0')}`
+  return `${subcategoryCodeValue}-${String(nextNumber).padStart(3, '0')}`
 }
 
-const generateProductId = (sku) => (sku ? sku.replace(/[^A-Z0-9]/gi, '').toUpperCase() : null)
+const getCategoryCode = (categoryName) => {
+  const normalizedName = toText(categoryName)
+  return categoryCode[normalizedName] || normalizedName
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '')
+    .slice(0, 5)
+}
+
+const generateProductId = (categoryName, sku) => {
+  const categoryCodeValue = getCategoryCode(categoryName)
+  const skuValue = toText(sku).toUpperCase()
+  return categoryCodeValue && skuValue ? `${categoryCodeValue}-${skuValue}` : null
+}
 
 const getColumn = (row, ...names) => {
   for (const name of names) {
@@ -146,84 +183,43 @@ const getColumn = (row, ...names) => {
 // Generate the template used by the current Add New Product form.
 router.get('/template', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const sampleData = [
-      {
-        'Product Name *': 'Sample Product',
-        Description: 'Professional grade automotive product',
-        'Category *': 'Xtreme Kolorz',
-        'Subcategory Code': 'KS',
-        'Stock Quantity': 50,
-        'SKU / Custom ID': 'AUTO',
-        'Product ID': 'AUTO',
-        'HSN/SAC Code': DEFAULT_HSN,
-        Brand: 'Kustom Koats',
-        Colour: 'Pearl Red',
-        Finish: 'Metallic',
-        'GTIN/EAN': '',
-        'Internal Barcode': '',
-        'Barcode Type': 'Code 128',
-        'MRP (₹)': 2499,
-        Status: 'Active',
-        'Tags (comma-separated)': 'paint, automotive, custom',
-        'Images (comma-separated URLs)': '',
-        'Base Size / Quantity (ML) *': 250,
-        'Base Original Price (₹)': 2499,
-        'Base Wholesale Price (₹)': 1800,
-        'Base Dealer Price (₹)': 1950,
-        'Base Sale Price (₹) *': 2200,
-        'Discount Rule 1 Quantity (ML)': 500,
-        'Discount Rule 1 Percent (%)': 2,
-        'Discount Rule 2 Quantity (ML)': 1000,
-        'Discount Rule 2 Percent (%)': 3,
-        'Variant Sizes (comma-separated)': '500ml, 1000ml, 2000ml',
-        'Tech Details Title': 'Why It Performs',
-        'Tech Details Description': 'Engineered for professionals and enthusiasts',
-        'Usage Steps (JSON)': '[{"step":1,"description":"Clean the surface thoroughly"}]',
-        'Instagram URL': '',
-        'Facebook URL': '',
-        'YouTube URL': '',
-        'Technical Bars (JSON)': '[{"title":"Color Vibe","labels":["Warm","Neutral","Cool"],"selected_value":"Cool"}]',
-        'Technical Specs (JSON)': '[{"spec_name":"Paint Type","spec_value":"Peelable Paint"}]',
-      },
-      {
-        'Product Name *': 'Sample Product Without Extra Variants',
-        Description: 'Product using only its base size',
-        'Category *': 'Accessories',
-        'Subcategory Code': '',
-        'Stock Quantity': 100,
-        'SKU / Custom ID': 'AUTO',
-        'Product ID': 'AUTO',
-        'HSN/SAC Code': DEFAULT_HSN,
-        Brand: 'Kustom Koats',
-        Colour: '',
-        Finish: '',
-        'GTIN/EAN': '',
-        'Internal Barcode': '',
-        'Barcode Type': 'Code 128',
-        'MRP (₹)': 999,
-        Status: 'Active',
-        'Tags (comma-separated)': 'accessory',
-        'Images (comma-separated URLs)': '',
-        'Base Size / Quantity (ML) *': 100,
-        'Base Original Price (₹)': 999,
-        'Base Wholesale Price (₹)': 700,
-        'Base Dealer Price (₹)': 800,
-        'Base Sale Price (₹) *': 899,
-        'Discount Rule 1 Quantity (ML)': '',
-        'Discount Rule 1 Percent (%)': '',
-        'Discount Rule 2 Quantity (ML)': '',
-        'Discount Rule 2 Percent (%)': '',
-        'Variant Sizes (comma-separated)': '',
-        'Tech Details Title': '',
-        'Tech Details Description': '',
-        'Usage Steps (JSON)': '',
-        'Instagram URL': '',
-        'Facebook URL': '',
-        'YouTube URL': '',
-        'Technical Bars (JSON)': '',
-        'Technical Specs (JSON)': '',
-      },
-    ]
+    const sampleData = [{
+      'Product Name *': 'Sample Product',
+      Description: 'Professional grade automotive product',
+      'Category *': 'Xtreme Kolorz',
+      Subcategory: 'Kustom Signature',
+      'Stock Quantity': 50,
+      'SKU / Custom ID': 'AUTO',
+      SKU: '',
+      'Product ID': 'AUTO',
+      'HSN/SAC Code': DEFAULT_HSN,
+      Brand: 'Kustom Koats',
+      Colour: 'Pearl Red',
+      Finish: 'Metallic',
+      'GTIN/EAN': '',
+      'Internal Barcode': '',
+      'Barcode Type': 'Code 128',
+      'MRP (₹)': 2499,
+      Status: 'Active',
+      'Tags (comma-separated)': 'paint, automotive, custom',
+      'Images (comma-separated URLs)': '',
+      'Base Size / Quantity (ML) *': 250,
+      'Base Original Price (₹)': 2499,
+      'Base Wholesale Price (₹)': 1800,
+      'Base Dealer Price (₹)': 1950,
+      'Base Sale Price (₹) *': 2200,
+      'Discount Quantity (ML)': 500,
+      'Discount Percent per Unit (%)': 2,
+      'Variant Sizes (comma-separated)': '500ml, 1000ml, 2000ml',
+      'Tech Details Title': 'Why It Performs',
+      'Tech Details Description': 'Engineered for professionals and enthusiasts',
+      'Usage Steps (JSON)': '[{"step":1,"description":"Clean the surface thoroughly"}]',
+      'Instagram URL': '',
+      'Facebook URL': '',
+      'YouTube URL': '',
+      'Technical Bars (JSON)': '[{"title":"Color Vibe","labels":["Warm","Neutral","Cool"],"selected_value":"Cool"}]',
+      'Technical Specs (JSON)': '[{"spec_name":"Paint Type","spec_value":"Peelable Paint"}]',
+    }]
 
     const workbook = XLSX.utils.book_new()
     const productsSheet = XLSX.utils.json_to_sheet(sampleData)
@@ -232,43 +228,10 @@ router.get('/template', authenticateToken, requireAdmin, async (req, res) => {
     }))
     XLSX.utils.book_append_sheet(workbook, productsSheet, 'Products')
 
-    const instructions = [
-      ['Field', 'Required', 'Description', 'Example'],
-      ['Product Name *', 'Yes', 'Name shown to customers.', 'Pearl Blue Metallic'],
-      ['Description', 'No', 'Product description.', 'Professional grade automotive finish'],
-      ['Category *', 'Yes', `Must be one of: ${VALID_CATEGORIES.join(', ')}`, 'Xtreme Kolorz'],
-      ['Subcategory Code', 'No', 'Existing subcategory code. Used for SKU auto-generation.', 'KS'],
-      ['Stock Quantity', 'Yes', 'Available stock quantity.', '50'],
-      ['SKU / Custom ID', 'No', 'Use AUTO with a subcategory, or enter a custom value.', 'AUTO or KK-XK-KS-001'],
-      ['Product ID', 'No', 'Use AUTO to derive the display ID from the SKU.', 'AUTO'],
-      ['HSN/SAC Code', 'No', `Tax code. Defaults to ${DEFAULT_HSN}.`, DEFAULT_HSN],
-      ['Brand / Colour / Finish', 'No', 'Inventory and product display details.', 'Kustom Koats / Red / Matte'],
-      ['GTIN/EAN / Internal Barcode / Barcode Type', 'No', 'Barcode details. Barcode Type defaults to Code 128.', 'Code 128'],
-      ['MRP (₹)', 'No', 'Maximum retail price.', '2499'],
-      ['Status', 'No', 'Active, Inactive, or Discontinued. Defaults to Active.', 'Active'],
-      ['Tags (comma-separated)', 'No', 'Separate tags with commas.', 'paint, automotive'],
-      ['Images (comma-separated URLs)', 'No', 'Public image URLs separated by commas. The first image is the main image.', 'https://example.com/product.webp'],
-      ['Base Size / Quantity (ML) *', 'Yes', 'Reference quantity used for all price calculations.', '250'],
-      ['Base Original Price (₹)', 'No', 'Crossed-out/original price for the base quantity.', '2499'],
-      ['Base Wholesale Price (₹)', 'No', 'Wholesaler price for the base quantity.', '1800'],
-      ['Base Dealer Price (₹)', 'No', 'Dealer price for the base quantity.', '1950'],
-      ['Base Sale Price (₹) *', 'Yes', 'Normal customer sale price for the base quantity.', '2200'],
-      ['Discount Rule 1/2 Quantity (ML)', 'No', 'Quantity threshold for cumulative discount.', '500'],
-      ['Discount Rule 1/2 Percent (%)', 'No', 'Discount percentage per threshold unit.', '2'],
-      ['Variant Sizes (comma-separated)', 'No', 'Additional sizes such as 500ml, 1L, or 2L. The base size is added automatically.', '500ml, 1000ml, 2000ml'],
-      ['Tech Details Title / Description', 'No', 'Technical section title and description.', 'Why It Performs'],
-      ['Usage Steps (JSON)', 'No', 'Array of {step, description} objects.', '[{"step":1,"description":"Clean surface"}]'],
-      ['Instagram / Facebook / YouTube URL', 'No', 'Optional product demonstration links.', 'https://www.youtube.com/watch?v=...'],
-      ['Technical Bars (JSON)', 'No', 'Array of {title, labels, selected_value} objects.', '[{"title":"Color Vibe","labels":["Warm","Cool"],"selected_value":"Cool"}]'],
-      ['Technical Specs (JSON)', 'No', 'Array of {spec_name, spec_value} objects.', '[{"spec_name":"Coverage","spec_value":"8-10 sq ft"}]'],
-    ]
-    const instructionsSheet = XLSX.utils.aoa_to_sheet(instructions)
-    instructionsSheet['!cols'] = [{ wch: 38 }, { wch: 12 }, { wch: 72 }, { wch: 48 }]
-    XLSX.utils.book_append_sheet(workbook, instructionsSheet, 'Instructions')
 
     const buffer = XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' })
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-    res.setHeader('Content-Disposition', 'attachment; filename=product-upload-template-v2.xlsx')
+    res.setHeader('Content-Disposition', 'attachment; filename=product-upload-template-v4.xlsx')
     res.send(buffer)
   } catch (error) {
     console.error('Template generation error:', error)
@@ -316,12 +279,19 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
           sale_price: baseSalePrice,
         }
 
-        const discountRules = [1, 2]
-          .map((number) => ({
-            quantity_ml: toNumber(getColumn(row, `Discount Rule ${number} Quantity (ML)`)),
-            discount_percent: toNumber(getColumn(row, `Discount Rule ${number} Percent (%)`)),
-          }))
-          .filter((rule) => rule.quantity_ml && rule.discount_percent !== null)
+        const discountQuantity = toNumber(getColumn(
+          row,
+          'Discount Quantity (ML)',
+          'Discount Rule 1 Quantity (ML)',
+        ))
+        const discountPercent = toNumber(getColumn(
+          row,
+          'Discount Percent per Unit (%)',
+          'Discount Rule 1 Percent (%)',
+        ))
+        const discountRules = discountQuantity && discountPercent !== null
+          ? [{ quantity_ml: discountQuantity, discount_percent: discountPercent }]
+          : []
 
         const variantSizes = parseList(getColumn(row, 'Variant Sizes (comma-separated)'))
         const variants = variantSizes.length
@@ -336,26 +306,38 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
               }))
             : []
 
-        const subcategoryCode = toText(getColumn(row, 'Subcategory Code'))
+        const subcategoryInput = toText(getColumn(row, 'Subcategory'))
         let subcategoryId = null
         let subcategoryName = null
-        if (subcategoryCode) {
+        let subcategoryCodeValue = ''
+        if (subcategoryInput) {
+          const approvedSubcategoryName = VALID_SUBCATEGORY_NAMES.find(
+            (nameValue) => nameValue.toLowerCase() === subcategoryInput.toLowerCase(),
+          )
+          if (!approvedSubcategoryName) {
+            throw new Error(`Subcategory must be one of: ${VALID_SUBCATEGORY_NAMES.join(', ')}`)
+          }
+
           const { data: subcategory } = await supabase
             .from('subcategories')
-            .select('id, name')
-            .eq('subcategory_code', subcategoryCode)
-            .single()
-          if (subcategory) {
-            subcategoryId = subcategory.id
-            subcategoryName = subcategory.name
-          }
+            .select('id, name, subcategory_code')
+            .ilike('name', approvedSubcategoryName)
+            .limit(1)
+            .maybeSingle()
+          if (!subcategory) throw new Error(`Subcategory is not present in the database: ${approvedSubcategoryName}`)
+          subcategoryId = subcategory.id
+          subcategoryName = subcategory.name
+          subcategoryCodeValue = getSubcategoryCode(approvedSubcategoryName, subcategory.subcategory_code)
         }
 
-        let sku = toText(getColumn(row, 'SKU / Custom ID', 'SKU')) || null
-        if (sku?.toUpperCase() === 'AUTO') sku = await generateSku(subcategoryCode)
+        let customId = toText(getColumn(row, 'SKU / Custom ID')) || null
+        if (customId?.toUpperCase() === 'AUTO') {
+          customId = await generateSku(subcategoryCodeValue, subcategoryId)
+        }
+        const sku = toText(getColumn(row, 'SKU')) || customId
         const productIdValue = toText(getColumn(row, 'Product ID'))
         const displayProductId = productIdValue.toUpperCase() === 'AUTO'
-          ? generateProductId(sku)
+          ? generateProductId(category, customId || sku)
           : productIdValue || null
 
         const usageSteps = parseJson(getColumn(row, 'Usage Steps (JSON)'), 'Usage Steps', rowNum, [])
@@ -377,7 +359,7 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
           subcategory_id: subcategoryId,
           subcategory: subcategoryName,
           stock: Math.max(0, Math.trunc(toNumber(stockValue))),
-          custom_id: sku,
+          custom_id: customId,
           display_product_id: displayProductId,
           images: parseList(getColumn(row, 'Images (comma-separated URLs)')),
           tags: parseList(getColumn(row, 'Tags (comma-separated)')),

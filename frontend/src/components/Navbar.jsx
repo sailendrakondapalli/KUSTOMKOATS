@@ -139,11 +139,11 @@ export default function Navbar() {
   }
 
   const navStyle = {
-    position: "sticky",
+    position: isHomePage ? "fixed" : "sticky",
     top: 0,
     left: 0,
     right: 0,
-    background: "#000000",
+    background: isHomePage && !scrolled ? "transparent" : "#000000",
     backdropFilter: scrolled ? "none" : "none",
     boxShadow: scrolled ? "0 2px 12px rgba(0,0,0,0.3)" : "none",
     transition: "background 0.4s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.4s cubic-bezier(0.4, 0, 0.2, 1)",

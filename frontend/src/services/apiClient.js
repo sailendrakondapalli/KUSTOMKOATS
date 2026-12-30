@@ -79,6 +79,53 @@ export const productsAPI = {
     method: 'PUT',
     body: JSON.stringify({ bundle_ids }),
   }),
+
+  // Bulk operations
+  downloadTemplate: async () => {
+    const token = await getAuthToken();
+    const response = await fetch(`${API_BASE_URL}/products-bulk/template`, {
+      method: 'GET',
+      headers: {
+        ...(token && { 'Authorization': `Bearer ${token}` }),
+      },
+    });
+    
+    if (!response.ok) {
+      throw new Error('Failed to download template');
+    }
+    
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'product-upload-template.xlsx';
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+
+  uploadExcel: async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    
+    const token = await getAuthToken();
+    const response = await fetch(`${API_BASE_URL}/products-bulk/upload`, {
+      method: 'POST',
+      headers: {
+        ...(token && { 'Authorization': `Bearer ${token}` }),
+      },
+      body: formData,
+    });
+    
+    const data = await response.json();
+    
+    if (!response.ok) {
+      throw new Error(data.error || 'Failed to upload Excel file');
+    }
+    
+    return data;
+  },
 };
 
 // Cart API

@@ -14,21 +14,67 @@ router.get('/my-orders',
   query('offset').optional().isInt({ min: 0 }),
   handleValidationErrors,
   async (req, res) => {
+    console.log('[MY-ORDERS] ===== ROUTE HIT =====');
+    console.log('[MY-ORDERS] User ID:', req.user?.id);
+    
     try {
       const { limit = 20, offset = 0 } = req.query;
+      console.log('[MY-ORDERS] Query params - limit:', limit, 'offset:', offset);
 
-      const { data, error, count } = await supabase
+      // First, get orders with order_items
+      console.log('[MY-ORDERS] Fetching orders from database...');
+      const { data: orders, error: ordersError, count } = await supabase
         .from('orders')
-        .select('*, order_items(*, products(*))', { count: 'exact' })
+        .select('*, order_items(*)', { count: 'exact' })
         .eq('user_id', req.user.id)
         .range(offset, offset + limit - 1)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
+      console.log('[MY-ORDERS] Database query complete. Orders:', orders?.length, 'Error:', ordersError);
+      
+      if (ordersError) throw ordersError;
+
+      // Manually fetch products for each order item
+      if (orders && orders.length > 0) {
+        console.log(`[MY-ORDERS] Processing ${orders.length} orders to attach products`);
+        for (const order of orders) {
+          if (order.order_items && order.order_items.length > 0) {
+            // Get all product IDs from this order's items
+            const productIds = order.order_items.map(item => item.product_id).filter(Boolean);
+            console.log(`[MY-ORDERS] Order ${order.display_order_id}: Found ${productIds.length} product IDs:`, productIds);
+            
+            if (productIds.length > 0) {
+              // Fetch products
+              const { data: products, error: productsError } = await supabase
+                .from('products')
+                .select('*')
+                .in('id', productIds);
+              
+              console.log(`[MY-ORDERS] Fetched ${products?.length || 0} products`);
+              if (productsError) {
+                console.error(`[MY-ORDERS] Error fetching products:`, productsError);
+              }
+              
+              if (!productsError && products) {
+                // Map products to order items
+                order.order_items = order.order_items.map(item => {
+                  const product = products.find(p => p.id === item.product_id);
+                  console.log(`[MY-ORDERS] Mapping product for item ${item.id}: ${product ? product.name : 'NOT FOUND'}`);
+                  return {
+                    ...item,
+                    products: product || null
+                  };
+                });
+              }
+            }
+          }
+        }
+        console.log(`[MY-ORDERS] Finished processing. First order has products:`, orders[0]?.order_items?.[0]?.products ? 'YES' : 'NO');
+      }
 
       res.json({ 
         success: true, 
-        data,
+        data: orders,
         count,
         limit: parseInt(limit),
         offset: parseInt(offset)
