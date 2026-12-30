@@ -108,14 +108,22 @@ const categoryCode = {
 const subcategoryCode = {
   'Kustom Signature': 'KS',
   'Kustom Signatures': 'KS',
+  'Kustom Sigunatures': 'KS', // Handle typo in database
   'Real Candy': 'RC',
   'Mono X': 'MX',
+  'MONO-X': 'MX',
   'Metal X': 'ML',
+  'METAL-X': 'ML',
   'Prism X': 'PX',
+  'PRISM-X': 'PX',
   'Carbon X': 'CX',
+  'CARBON-X': 'CX',
   'Shift X': 'SX',
+  'SHIFT-X': 'SX',
   'OEM X': 'OX',
+  'OEM-X': 'OX',
   'Hyper X': 'HX',
+  'HYPER-X': 'HX',
 }
 const VALID_SUBCATEGORY_NAMES = Object.keys(subcategoryCode)
 
@@ -312,21 +320,21 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
 
           let { data: subcategory } = await supabase
             .from('subcategories')
-            .select('id, name')
+            .select('id, name, subcategory_code')
             .ilike('name', approvedSubcategoryName)
             .limit(1)
             .maybeSingle()
 
-          // Older seed data uses the plural canonical name while the original
-          // upload template used the singular form.
-          if (!subcategory && approvedSubcategoryName === 'Kustom Signature') {
+          // Handle variations like "Kustom Signature" vs "Kustom Signatures" vs "Kustom Sigunatures"
+          if (!subcategory && approvedSubcategoryName.toLowerCase().includes('kustom')) {
             ({ data: subcategory } = await supabase
               .from('subcategories')
-              .select('id, name')
-              .ilike('name', 'Kustom Signature%')
+              .select('id, name, subcategory_code')
+              .or('name.ilike.%kustom%signature%,name.ilike.%kustom%sigunature%')
               .limit(1)
               .maybeSingle())
           }
+          
           if (!subcategory) throw new Error(`Subcategory is not present in the database: ${approvedSubcategoryName}`)
           subcategoryId = subcategory.id
           subcategoryName = subcategory.name
