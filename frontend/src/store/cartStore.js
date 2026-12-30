@@ -8,13 +8,29 @@ const saveLocal = (items) => localStorage.setItem(CART_KEY, JSON.stringify(items
 export const useCartStore = create((set, get) => ({
   items: [],
   loading: false,
+  
+  // Computed property for cart item count
+  get itemCount() {
+    return get().items.reduce((sum, item) => sum + item.quantity, 0)
+  },
 
   loadCart: async (userId) => {
     if (!userId) { set({ items: getLocal() }); return }
     set({ loading: true })
     try {
       const response = await api.cart.get();
-      set({ items: response.data || [], loading: false })
+      const serverItems = response.data || []
+      // The cart table stores product/quantity only. Keep a selected variant
+      // from the optimistic item so its wholesale/dealer price is not lost
+      // when the server response is loaded.
+      const localItems = get().items
+      const items = serverItems.map(item => {
+        const localItem = localItems.find(local => local.product_id === item.product_id && local.selectedVariant)
+        return localItem?.selectedVariant
+          ? { ...item, selectedVariant: localItem.selectedVariant, products: item.products || localItem.products }
+          : { ...item, products: item.products || localItem?.products }
+      })
+      set({ items, loading: false })
     } catch (e) {
       console.warn("Cart load failed, using localStorage:", e.message)
       set({ items: getLocal(), loading: false })
@@ -35,15 +51,31 @@ export const useCartStore = create((set, get) => ({
     get().loadCart(userId)
   },
 
-  addToCart: async (product, userId) => {
+  addToCart: async (product, userId, quantity = 1) => {
     // Always update local state immediately for responsiveness
     const { items } = get()
     const existing = items.find(i => i.product_id === product.id)
     let newItems
     if (existing) {
-      newItems = items.map(i => i.product_id === product.id ? { ...i, quantity: i.quantity + 1 } : i)
+      newItems = items.map(i => i.product_id === product.id ? {
+        ...i,
+        quantity: i.quantity + quantity,
+        selectedVariant: product.selectedVariant || i.selectedVariant,
+        products: product,
+      } : i)
     } else {
-      newItems = [...items, { product_id: product.id, quantity: 1, products: product, id: `local_${product.id}` }]
+      // Store the selectedVariant if present
+      const cartItem = { 
+        product_id: product.id, 
+        quantity,
+        products: product, 
+        id: `local_${product.id}` 
+      }
+      // Include selectedVariant if it exists
+      if (product.selectedVariant) {
+        cartItem.selectedVariant = product.selectedVariant
+      }
+      newItems = [...items, cartItem]
     }
     set({ items: newItems })
 
@@ -51,7 +83,7 @@ export const useCartStore = create((set, get) => ({
 
     // Sync to backend
     try {
-      await api.cart.add(product.id, 1);
+      await api.cart.add(product.id, quantity);
       // Reload to get real IDs
       await get().loadCart(userId)
     } catch (e) {

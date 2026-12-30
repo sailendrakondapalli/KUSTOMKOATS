@@ -6,6 +6,7 @@ import { useCartStore } from '../store/cartStore'
 import { useWishlistStore } from '../store/wishlistStore'
 import { useWholesaler } from '../hooks/useWholesaler'
 import { formatINR } from '../utils/format'
+import { getStartingProductPrice } from '../utils/productPricing'
 import toast from 'react-hot-toast'
 
 const isVideo = (url) => url && /\.(mp4|mov|webm|ogg)(\?|$)/i.test(url)
@@ -38,18 +39,15 @@ function TagBadges({ tags }) {
 }
 
 /* --- GRID CARD --- */
-function GridCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWholesaler }) {
+function GridCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWholesaler, userType }) {
   const media = product.images?.[0] || FALLBACK_IMG
   const mediaIsVideo = isVideo(media)
   const origPrice = product.original_price || product.compare_price
   
-  // Determine price to display based on wholesaler status
-  const displayPrice = isWholesaler && product.wholesale_price 
-    ? product.wholesale_price 
-    : product.price
+  const displayPrice = getStartingProductPrice(product, userType)
   
-  // Check if there's a wholesale discount
-  const hasWholesaleDiscount = isWholesaler && product.wholesale_price && product.wholesale_price < product.price
+  // Check if there's a special price discount
+  const hasSpecialDiscount = isWholesaler && displayPrice < product.price
 
   return (
     <motion.div
@@ -78,11 +76,11 @@ function GridCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWhol
             </div>
           )}
 
-          {/* Wholesale Badge */}
-          {isWholesaler && hasWholesaleDiscount && (
+          {/* Wholesale/Dealer Badge */}
+          {isWholesaler && hasSpecialDiscount && (
             <span className="absolute top-3 left-3 flex items-center gap-1 bg-blue-600 text-white text-[0.625rem] px-2 py-1 rounded font-semibold"
               style={{ fontFamily: "'Inter', sans-serif" }}>
-              Wholesale Price
+              {userType === 'dealer' ? 'Dealer Price' : 'Wholesale Price'}
             </span>
           )}
           
@@ -146,12 +144,12 @@ function GridCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWhol
               <span className="font-semibold text-base" style={{ fontFamily: "'Inter', sans-serif", color: "#000000" }}>
                 {formatINR(displayPrice)}
               </span>
-              {hasWholesaleDiscount && (
+              {hasSpecialDiscount && (
                 <span className="text-gray-400 text-xs line-through">
                   {formatINR(product.price)}
                 </span>
               )}
-              {!hasWholesaleDiscount && origPrice && origPrice > product.price && (
+              {!hasSpecialDiscount && origPrice && origPrice > product.price && (
                 <span className="text-gray-400 text-xs line-through">
                   {formatINR(origPrice)}
                 </span>
@@ -189,19 +187,16 @@ function GridCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWhol
 }
 
 /* --- LIST CARD --- */
-function ListCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWholesaler }) {
+function ListCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWholesaler, userType }) {
   const media = product.images?.[0] || FALLBACK_IMG
   const mediaIsVideo = isVideo(media)
   const origPrice = product.original_price || product.compare_price
   const inStock = product.stock > 0
   
-  // Determine price to display based on wholesaler status
-  const displayPrice = isWholesaler && product.wholesale_price 
-    ? product.wholesale_price 
-    : product.price
+  const displayPrice = getStartingProductPrice(product, userType)
   
-  // Check if there's a wholesale discount
-  const hasWholesaleDiscount = isWholesaler && product.wholesale_price && product.wholesale_price < product.price
+  // Check if there's a special price discount
+  const hasSpecialDiscount = isWholesaler && displayPrice < product.price
 
   return (
     <motion.div
@@ -241,7 +236,7 @@ function ListCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWhol
                 style={{ fontFamily: "'Inter', sans-serif" }}>
                 {product.category}
               </span>
-              {isWholesaler && hasWholesaleDiscount && (
+              {isWholesaler && hasSpecialDiscount && (
                 <span className="text-[0.625rem] text-blue-600 font-semibold uppercase tracking-wider px-2 py-0.5 bg-blue-50 rounded border border-blue-100"
                   style={{ fontFamily: "'Inter', sans-serif" }}>
                   Wholesale
@@ -266,12 +261,12 @@ function ListCard({ product, inCart, wishlisted, onAddToCart, onWishlist, isWhol
               <span className="font-semibold text-base" style={{ fontFamily: "'Inter', sans-serif", color: "#000000" }}>
                 {formatINR(displayPrice)}
               </span>
-              {hasWholesaleDiscount && (
+              {hasSpecialDiscount && (
                 <span className="text-gray-400 text-xs line-through">
                   {formatINR(product.price)}
                 </span>
               )}
-              {!hasWholesaleDiscount && origPrice && origPrice > product.price && (
+              {!hasSpecialDiscount && origPrice && origPrice > product.price && (
                 <>
                   <span className="text-gray-400 text-xs line-through">
                     {formatINR(origPrice)}
@@ -335,8 +330,8 @@ export default function ProductCard({ product, layout = 'grid' }) {
   const { toggleWishlist, isWishlisted } = useWishlistStore()
   const navigate = useNavigate()
   
-  // Check if user is an approved wholesaler
-  const { isWholesaler } = useWholesaler()
+  // Check if user is an approved wholesaler and get user type
+  const { isWholesaler, userType } = useWholesaler()
 
   const wishlisted = isWishlisted(product.id)
   const inCart = items.some(i => i.product_id === product.id)
@@ -364,6 +359,6 @@ export default function ProductCard({ product, layout = 'grid' }) {
     }
   }
 
-  const shared = { product, inCart, wishlisted, onAddToCart: handleAddToCart, onWishlist: handleWishlist, isWholesaler }
+  const shared = { product, inCart, wishlisted, onAddToCart: handleAddToCart, onWishlist: handleWishlist, isWholesaler, userType }
   return layout === 'list' ? <ListCard {...shared} /> : <GridCard {...shared} />
 }

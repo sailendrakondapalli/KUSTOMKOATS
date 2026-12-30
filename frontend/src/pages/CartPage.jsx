@@ -6,6 +6,7 @@ import { useAuthStore } from '../store/authStore'
 import { useWishlistStore } from '../store/wishlistStore'
 import { useWholesaler } from '../hooks/useWholesaler'
 import { formatINR } from '../utils/format'
+import { getProductPrice } from '../utils/productPricing'
 import { isVideoUrl } from '../services/storageService'
 import toast from 'react-hot-toast'
 import { useEffect, useState } from 'react'
@@ -17,7 +18,7 @@ export default function CartPage() {
   const navigate = useNavigate()
   
   // Check if user is an approved wholesaler
-  const { isWholesaler } = useWholesaler()
+  const { isWholesaler, userType } = useWholesaler()
 
   // Selected item IDs (default: all selected)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
@@ -49,12 +50,10 @@ export default function CartPage() {
 
   const selectedItems = items.filter(i => selectedIds.has(i.id || i.product_id))
   
-  // Calculate total using wholesale prices for wholesalers
+  // Calculate total from the selected variant/base price for this user type.
   const selectedTotal = selectedItems.reduce((s, i) => {
     const product = i.products || {}
-    const price = isWholesaler && product.wholesale_price 
-      ? product.wholesale_price 
-      : product.price || 0
+    const price = getProductPrice(product, userType, i.selectedVariant)
     return s + price * i.quantity
   }, 0)
   
@@ -157,11 +156,9 @@ export default function CartPage() {
               const key = item.id || item.product_id
               const isSelected = selectedIds.has(key)
               
-              // Calculate display price based on wholesaler status
-              const displayPrice = isWholesaler && product.wholesale_price 
-                ? product.wholesale_price 
-                : product.price || 0
-              const hasWholesaleDiscount = isWholesaler && product.wholesale_price && product.wholesale_price < product.price
+              const displayPrice = getProductPrice(product, userType, item.selectedVariant)
+              
+              const hasWholesaleDiscount = isWholesaler && displayPrice < product.price
               
               return (
                 <motion.div
@@ -204,7 +201,12 @@ export default function CartPage() {
 
                   <div className="flex-1 min-w-0">
                     <Link to={`/products/${item.product_id}`}>
-                      <h3 className="text-black text-sm font-semibold hover:text-gray-700 transition-colors line-clamp-2">{product.name}</h3>
+                      <h3 className="text-black text-sm font-semibold hover:text-gray-700 transition-colors line-clamp-2">
+                        {product.name}
+                        {item.selectedVariant && item.selectedVariant.name && (
+                          <span className="text-gray-500 font-normal"> ({item.selectedVariant.name})</span>
+                        )}
+                      </h3>
                     </Link>
                     <p className="text-gray-600 text-xs mt-1 font-medium">{product.category}</p>
                     {hasWholesaleDiscount && (
@@ -254,12 +256,18 @@ export default function CartPage() {
             <div className="space-y-3 mb-4">
               {selectedItems.map(item => {
                 const product = item.products || {}
-                const displayPrice = isWholesaler && product.wholesale_price 
-                  ? product.wholesale_price 
-                  : product.price || 0
+                
+                const displayPrice = getProductPrice(product, userType, item.selectedVariant)
+                
+                // Build display name with variant
+                let displayName = product.name || 'Product'
+                if (item.selectedVariant && item.selectedVariant.name) {
+                  displayName += ` (${item.selectedVariant.name})`
+                }
+                
                 return (
                   <div key={item.id || item.product_id} className="flex justify-between text-sm">
-                    <span className="text-gray-700 truncate mr-2">{product.name} × {item.quantity}</span>
+                    <span className="text-gray-700 truncate mr-2">{displayName} × {item.quantity}</span>
                     <span className="text-black shrink-0 font-medium">{formatINR(displayPrice * item.quantity)}</span>
                   </div>
                 )

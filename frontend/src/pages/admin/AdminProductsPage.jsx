@@ -21,8 +21,7 @@ import toast from 'react-hot-toast'
 const CATEGORIES_DEFAULT = ['Xtreme Kolorz', 'Xtreme Wrap', 'Accessories', 'Wholesale']
 
 const emptyProduct = () => ({
-  name: '', description: '', price: '', original_price: '',
-  wholesale_price: '', dealer_price: '',
+  name: '', description: '',
   category: 'Xtreme Kolorz', subcategory_id: '', subcategory: '',
   stock: 10, custom_id: '',
   images: [], tags: [], size: '',
@@ -38,8 +37,26 @@ const emptyProduct = () => ({
   usageSteps: [],
   numSteps: 0,
   social_media_links: { instagram: '', facebook: '', youtube: '' },
-  has_variants: null, // Set to null initially - forces admin to choose Yes/No
-  variants: [], // Dynamic size/variants with individual pricing
+  
+  // New Base Pricing Structure
+  base_price: {
+    base_quantity_ml: '', // Reference size (e.g., 100, 250, 500, 1000)
+    original_price: '',
+    wholesale_price: '',
+    dealer_price: '',
+    sale_price: '' // This is the main price for the base quantity
+  },
+  
+  // Discount Rules (max 2)
+  discount_rules: [
+    { quantity_ml: '', discount_percent: '' },
+    { quantity_ml: '', discount_percent: '' }
+  ],
+  
+  // Variant sizes (comma-separated input, then calculated)
+  variant_input: '', // User input field
+  variants: [], // Calculated variants with prices
+  show_variants: false // Toggle to show variant input
 })
 
 const emptyBar  = () => ({ title: '', labels: ['', '', ''], selected_value: '' })
@@ -612,7 +629,451 @@ function SocialMediaLinksEditor({ socialMediaLinks, onChange }) {
 }
 
 // ─────────────────────────────────────────────
-// VARIANTS EDITOR (dynamic size/price variants with full pricing)
+// NEW PRICING & VARIANTS SYSTEM (v2.0)
+// ─────────────────────────────────────────────
+
+// Base Pricing Section
+function BasePricingSection({ basePrice, onChange }) {
+  const S = {
+    label: { fontSize: '0.75rem', fontWeight: 600, color: '#333', fontFamily: "'Inter', sans-serif", marginBottom: 5, display: 'block' },
+    input: { width: '100%', padding: '9px 12px', border: '1px solid #E0E0E0', borderRadius: 7, fontSize: '0.875rem', fontFamily: "'Inter', sans-serif", color: '#000', background: '#FFF', outline: 'none', boxSizing: 'border-box' },
+  }
+
+  const updateBasePrice = (field, value) => {
+    onChange('base_price', { ...basePrice, [field]: value })
+  }
+
+  return (
+    <div style={{ marginTop: 24, padding: '20px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: 12 }}>
+      <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#000', fontFamily: "'Inter', sans-serif", marginBottom: 4 }}>
+        📊 Initial Variant / Base Pricing
+      </div>
+      <p style={{ fontSize: '0.8125rem', color: '#64748B', marginBottom: 16, fontFamily: "'Inter', sans-serif" }}>
+        Set the base size and pricing that will be used to calculate other variant prices proportionally
+      </p>
+
+      {/* Reference Size/Quantity - MOST IMPORTANT */}
+      <div style={{ marginBottom: 20, padding: '16px', background: '#FFF', borderRadius: 8, border: '2px solid #CA2A31' }}>
+        <label style={{ ...S.label, color: '#CA2A31', fontSize: '0.875rem', marginBottom: 8 }}>
+          Base Size / Quantity (ML) * <span style={{ color: '#666', fontWeight: 400 }}>(Reference for price calculation)</span>
+        </label>
+        <input
+          type="number"
+          style={{ ...S.input, borderColor: '#CA2A31', borderWidth: '2px', fontSize: '1rem', fontWeight: 600 }}
+          value={basePrice.base_quantity_ml || ''}
+          onChange={e => updateBasePrice('base_quantity_ml', e.target.value)}
+          placeholder="e.g., 100, 250, 500, 1000"
+          min="1"
+          required
+        />
+        <div style={{ fontSize: '0.75rem', color: '#CA2A31', marginTop: 6, fontWeight: 600 }}>
+          💡 This is the reference size for all prices below (e.g., if prices are for 250ml, enter 250)
+        </div>
+      </div>
+
+      <div style={{ 
+        display: 'grid', 
+        gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', 
+        gap: 12,
+      }}>
+        <div>
+          <label style={S.label}>Original Price (₹)</label>
+          <input
+            type="number"
+            style={S.input}
+            value={basePrice.original_price || ''}
+            onChange={e => updateBasePrice('original_price', e.target.value)}
+            placeholder="e.g., 1500"
+            min="0"
+            step="0.01"
+          />
+          <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+            Crossed-out/MRP
+          </div>
+        </div>
+
+        <div>
+          <label style={S.label}>Wholesale Price (₹)</label>
+          <input
+            type="number"
+            style={S.input}
+            value={basePrice.wholesale_price || ''}
+            onChange={e => updateBasePrice('wholesale_price', e.target.value)}
+            placeholder="e.g., 1200"
+            min="0"
+            step="0.01"
+          />
+          <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+            For wholesalers
+          </div>
+        </div>
+
+        <div>
+          <label style={S.label}>Dealer Price (₹)</label>
+          <input
+            type="number"
+            style={S.input}
+            value={basePrice.dealer_price || ''}
+            onChange={e => updateBasePrice('dealer_price', e.target.value)}
+            placeholder="e.g., 1100"
+            min="0"
+            step="0.01"
+          />
+          <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+            For dealers
+          </div>
+        </div>
+
+        <div>
+          <label style={{ ...S.label, color: '#CA2A31' }}>Sale Price (₹) *</label>
+          <input
+            type="number"
+            style={{ ...S.input, borderColor: '#CA2A31', borderWidth: '1.5px' }}
+            value={basePrice.sale_price || ''}
+            onChange={e => updateBasePrice('sale_price', e.target.value)}
+            placeholder="e.g., 1000"
+            min="0"
+            step="0.01"
+            required
+          />
+          <div style={{ fontSize: '0.6875rem', color: '#CA2A31', marginTop: 4, fontWeight: 600 }}>
+            Base price for users
+          </div>
+        </div>
+      </div>
+
+      {basePrice.base_quantity_ml && basePrice.sale_price && (
+        <div style={{ marginTop: 16, padding: 12, background: '#E0F2FE', border: '1px solid #BAE6FD', borderRadius: 8 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0369A1', marginBottom: 4 }}>
+            ✓ Base Reference Set:
+          </div>
+          <div style={{ fontSize: '0.875rem', color: '#0369A1', fontWeight: 700 }}>
+            {basePrice.base_quantity_ml}ml = ₹{parseFloat(basePrice.sale_price).toLocaleString('en-IN')}
+          </div>
+          <div style={{ fontSize: '0.6875rem', color: '#0369A1', marginTop: 4 }}>
+            Other variant prices will be calculated proportionally from this base
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Discount Rules Section
+function DiscountRulesSection({ discountRules, onChange }) {
+  const S = {
+    label: { fontSize: '0.75rem', fontWeight: 600, color: '#333', fontFamily: "'Inter', sans-serif", marginBottom: 5, display: 'block' },
+    input: { width: '100%', padding: '9px 12px', border: '1px solid #E0E0E0', borderRadius: 7, fontSize: '0.875rem', fontFamily: "'Inter', sans-serif", color: '#000', background: '#FFF', outline: 'none', boxSizing: 'border-box' },
+  }
+
+  const updateRule = (index, field, value) => {
+    const updated = [...discountRules]
+    updated[index] = { ...updated[index], [field]: value }
+    onChange('discount_rules', updated)
+  }
+
+  return (
+    <div style={{ marginTop: 20, padding: '20px', background: '#FFF9E6', border: '1px solid #FDE68A', borderRadius: 12 }}>
+      <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#000', fontFamily: "'Inter', sans-serif", marginBottom: 4 }}>
+        💰 Discount Rules (Optional)
+      </div>
+      <p style={{ fontSize: '0.8125rem', color: '#92400E', marginBottom: 8, fontFamily: "'Inter', sans-serif" }}>
+        Set quantity-based discounts that multiply for larger variants.
+      </p>
+      <div style={{ padding: '10px 12px', background: '#FEF3C7', borderRadius: 6, marginBottom: 16 }}>
+        <p style={{ fontSize: '0.75rem', color: '#92400E', fontFamily: "'Inter', sans-serif", margin: 0, lineHeight: 1.5 }}>
+          <strong>💡 How it works:</strong> Discount multiplies based on quantity units.<br/>
+          Example: "Up to 500ml = 2%" means:<br/>
+          • 500ml → 2% off (1 unit)<br/>
+          • 1000ml → 4% off (2 units × 2%)<br/>
+          • 2000ml → 8% off (4 units × 2%)
+        </p>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {discountRules.map((rule, idx) => (
+          <div key={idx} style={{ 
+            display: 'grid', 
+            gridTemplateColumns: '1fr 1fr', 
+            gap: 12,
+            padding: '16px',
+            background: '#FFF',
+            borderRadius: 8,
+            border: '1px solid #E5E7EB'
+          }}>
+            <div>
+              <label style={S.label}>Up to Quantity (ML) #{idx + 1}</label>
+              <input
+                type="number"
+                style={S.input}
+                value={rule.quantity_ml || ''}
+                onChange={e => updateRule(idx, 'quantity_ml', e.target.value)}
+                placeholder="e.g., 500"
+                min="0"
+              />
+              <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+                Base unit for discount
+              </div>
+            </div>
+
+            <div>
+              <label style={S.label}>Discount % per unit</label>
+              <input
+                type="number"
+                style={S.input}
+                value={rule.discount_percent || ''}
+                onChange={e => updateRule(idx, 'discount_percent', e.target.value)}
+                placeholder="e.g., 2"
+                min="0"
+                max="50"
+                step="0.1"
+              />
+              <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+                % off per {rule.quantity_ml || 'X'}ml unit
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {discountRules.some(r => r.quantity_ml && r.discount_percent) && (
+        <div style={{ marginTop: 12, padding: 12, background: '#E0F2FE', border: '1px solid #BAE6FD', borderRadius: 8 }}>
+          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0369A1', marginBottom: 6 }}>
+            📋 Active Discount Rules (Cumulative):
+          </div>
+          {discountRules.filter(r => r.quantity_ml && r.discount_percent).map((rule, idx) => (
+            <div key={idx} style={{ fontSize: '0.75rem', color: '#0369A1', marginTop: 4 }}>
+              • Every {rule.quantity_ml}ml unit: {rule.discount_percent}% discount
+            </div>
+          ))}
+          <div style={{ fontSize: '0.6875rem', color: '#0369A1', marginTop: 8, fontStyle: 'italic' }}>
+            Discounts multiply for larger quantities (max 50% total)
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// Variants Generator Section
+function VariantsGeneratorSection({ variantInput, variants, basePrice, discountRules, onChange }) {
+  const [preview, setPreview] = useState(variants || [])
+  const [showInput, setShowInput] = useState(false)
+
+  const S = {
+    label: { fontSize: '0.75rem', fontWeight: 600, color: '#333', fontFamily: "'Inter', sans-serif", marginBottom: 5, display: 'block' },
+    input: { width: '100%', padding: '9px 12px', border: '1px solid #E0E0E0', borderRadius: 7, fontSize: '0.875rem', fontFamily: "'Inter', sans-serif", color: '#000', background: '#FFF', outline: 'none', boxSizing: 'border-box' },
+    btn: { padding: '10px 18px', background: '#CA2A31', border: 'none', borderRadius: 7, color: '#FFF', fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'Inter', sans-serif" }
+  }
+
+  // Calculate price based on quantity and discount rules
+  const calculatePrice = (quantityStr, priceType = 'sale_price') => {
+    const baseAmount = parseFloat(basePrice[priceType])
+    const baseQty = parseFloat(basePrice.base_quantity_ml)
+    
+    if (!baseAmount || !baseQty) return null
+
+    // Extract numeric quantity from string (e.g., "250ml" -> 250, "1L" -> 1000)
+    let quantity = parseFloat(quantityStr.replace(/[^0-9.]/g, ''))
+    if (!quantity) return baseAmount
+
+    // Convert L to ml (e.g., "1L" -> 1000ml, "0.5L" -> 500ml)
+    if (quantityStr.toLowerCase().includes('l') && !quantityStr.toLowerCase().includes('ml')) {
+      quantity = quantity * 1000
+    }
+
+    // Calculate proportional price based on base quantity
+    // Formula: (target_quantity / base_quantity) * base_price
+    let calculatedPrice = (quantity / baseQty) * baseAmount
+
+    // Apply CUMULATIVE/TIERED discount based on how many threshold units are in the quantity
+    // Example: If rule is "up to 500ml = 2% off"
+    //   - 500ml gets 2% off (1 unit of 500ml)
+    //   - 1000ml gets 4% off (2 units of 500ml)
+    //   - 2000ml gets 8% off (4 units of 500ml)
+    
+    let totalDiscountPercent = 0
+    
+    // Sort rules by quantity threshold (ascending) to apply them in order
+    const sortedRules = [...discountRules]
+      .filter(r => r.quantity_ml && r.discount_percent)
+      .sort((a, b) => parseFloat(a.quantity_ml) - parseFloat(b.quantity_ml))
+    
+    for (const rule of sortedRules) {
+      const threshold = parseFloat(rule.quantity_ml)
+      const discountPerUnit = parseFloat(rule.discount_percent)
+      
+      // Calculate how many threshold units are in the current quantity
+      // For example: 2000ml with 500ml threshold = 4 units
+      const units = Math.floor(quantity / threshold)
+      
+      if (units > 0) {
+        // Multiply the discount by the number of units
+        // Example: 4 units × 2% = 8% total discount
+        totalDiscountPercent += (units * discountPerUnit)
+      }
+    }
+
+    // Cap the maximum discount at 50% to prevent negative or unrealistic prices
+    totalDiscountPercent = Math.min(totalDiscountPercent, 50)
+
+    // Apply the cumulative discount
+    if (totalDiscountPercent > 0) {
+      const discountAmount = (calculatedPrice * totalDiscountPercent) / 100
+      calculatedPrice = calculatedPrice - discountAmount
+    }
+
+    return Math.round(calculatedPrice * 100) / 100
+  }
+
+  const handleSaveAndPreview = () => {
+    if (!variantInput.trim()) {
+      alert('Please enter variant sizes (comma-separated)')
+      return
+    }
+
+    if (!basePrice.base_quantity_ml) {
+      alert('Please set the Base Size/Quantity (ML) first')
+      return
+    }
+
+    if (!basePrice.sale_price) {
+      alert('Please set the base Sale Price first')
+      return
+    }
+
+    // Parse comma-separated values
+    const sizes = variantInput.split(',').map(s => s.trim()).filter(Boolean)
+    
+    // Always include the base variant first (using base_quantity_ml)
+    const baseVariantName = `${basePrice.base_quantity_ml}ml`
+    const allSizes = [baseVariantName, ...sizes.filter(s => s !== baseVariantName)] // Avoid duplicates
+    
+    // Calculate prices for each variant
+    const calculatedVariants = allSizes.map(size => ({
+      name: size,
+      original_price: calculatePrice(size, 'original_price'),
+      wholesale_price: calculatePrice(size, 'wholesale_price'),
+      dealer_price: calculatePrice(size, 'dealer_price'),
+      price: calculatePrice(size, 'sale_price')
+    }))
+
+    setPreview(calculatedVariants)
+    onChange('variants', calculatedVariants)
+  }
+
+  return (
+    <div style={{ marginTop: 20, padding: '20px', background: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 12 }}>
+      <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#000', fontFamily: "'Inter', sans-serif", marginBottom: 4 }}>
+        📦 Product Variants
+      </div>
+      <p style={{ fontSize: '0.8125rem', color: '#166534', marginBottom: 16, fontFamily: "'Inter', sans-serif" }}>
+        Add different sizes/quantities for this product. Prices will be calculated automatically based on base price and discount rules.
+      </p>
+
+      {!showInput ? (
+        <button 
+          type="button" 
+          style={S.btn}
+          onClick={() => setShowInput(true)}
+        >
+          <Plus size={16} />
+          Add Variants
+        </button>
+      ) : (
+        <div>
+          <div style={{ marginBottom: 12 }}>
+            <label style={S.label}>Enter Variant Sizes (comma-separated)</label>
+            <input
+              type="text"
+              style={S.input}
+              value={variantInput || ''}
+              onChange={e => onChange('variant_input', e.target.value)}
+              placeholder="e.g., 50ml, 100ml, 250ml, 500ml, 1L"
+            />
+            <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
+              Separate each size with a comma. You can use ml, L, g, kg, etc.
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button 
+              type="button" 
+              style={S.btn}
+              onClick={handleSaveAndPreview}
+            >
+              <CheckCircle size={16} />
+              Save & Preview
+            </button>
+            <button 
+              type="button" 
+              style={{ ...S.btn, background: '#6B7280' }}
+              onClick={() => {
+                setShowInput(false)
+                onChange('variant_input', '')
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Preview Section */}
+      {preview.length > 0 && (
+        <div style={{ marginTop: 20, padding: '16px', background: '#FFF', borderRadius: 8, border: '1px solid #E5E7EB' }}>
+          <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#000', marginBottom: 12, fontFamily: "'Inter', sans-serif" }}>
+            ✓ Variant Preview (Calculated Prices)
+          </div>
+          
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {preview.map((variant, idx) => (
+              <div key={idx} style={{ 
+                padding: '12px', 
+                background: '#F9FAFB', 
+                borderRadius: 6, 
+                border: '1px solid #E5E7EB',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}>
+                <span style={{ fontSize: '0.875rem', fontWeight: 600, color: '#000', fontFamily: "'Inter', sans-serif" }}>
+                  {variant.name}
+                </span>
+                <div style={{ display: 'flex', gap: 16, fontSize: '0.75rem', color: '#666', fontFamily: "'Inter', sans-serif" }}>
+                  {variant.original_price && (
+                    <span>MRP: <span style={{ textDecoration: 'line-through' }}>₹{variant.original_price.toLocaleString('en-IN')}</span></span>
+                  )}
+                  <span style={{ fontWeight: 700, color: '#CA2A31', fontSize: '0.875rem' }}>
+                    ₹{variant.price?.toLocaleString('en-IN') || 'N/A'}
+                  </span>
+                  {variant.wholesale_price && (
+                    <span>W: ₹{variant.wholesale_price.toLocaleString('en-IN')}</span>
+                  )}
+                  {variant.dealer_price && (
+                    <span>D: ₹{variant.dealer_price.toLocaleString('en-IN')}</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <button 
+            type="button" 
+            style={{ ...S.btn, marginTop: 12, background: '#10B981' }}
+            onClick={() => setShowInput(true)}
+          >
+            <Edit2 size={14} />
+            Edit Variants
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────
+// OLD VARIANTS EDITOR (DEPRECATED - TO BE REMOVED)
 // ─────────────────────────────────────────────
 function VariantsEditor({ variants, hasVariants, onChange }) {
   const S = {
@@ -1064,6 +1525,14 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
     e.preventDefault()
     if (!form.name.trim()) return toast.error('Product name is required')
     
+    // Validate base price
+    if (!form.base_price?.base_quantity_ml) {
+      return toast.error('Base Size/Quantity (ML) is required')
+    }
+    if (!form.base_price?.sale_price) {
+      return toast.error('Base Sale Price is required')
+    }
+    
     // Auto-generate SKU if not present (for products without subcategory)
     if (!form.custom_id && form.category) {
       const generatedSKU = await generateSKU(form.subcategory_id, form.category)
@@ -1084,38 +1553,18 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
       }
     }
     
-    // If variants are enabled, validate variants and auto-set price to lowest variant price
-    if (form.has_variants) {
-      const validVariants = form.variants.filter(v => v.name && v.price);
-      if (validVariants.length === 0) {
-        return toast.error('Please add at least one variant with name and price');
-      }
-      // Auto-set the price field to the lowest variant price
-      const lowestPrice = Math.min(...validVariants.map(v => parseFloat(v.price)));
-      setField('price', lowestPrice);
-    } else {
-      // For non-variant products, price is required
-      if (!form.price) return toast.error('Price is required');
-    }
-    
     setSaving(true)
 
     try {
-      // Build product data — try with optional columns first, fall back without them
+      // Build product data — NEW STRUCTURE
       const buildData = (includeOptional = true) => {
-        // Calculate the base price (lowest variant price or standard price)
-        let basePrice = parseFloat(form.price);
-        if (form.has_variants && form.variants && form.variants.length > 0) {
-          const validVariants = form.variants.filter(v => v.name && v.price);
-          if (validVariants.length > 0) {
-            basePrice = Math.min(...validVariants.map(v => parseFloat(v.price)));
-          }
-        }
+        // Use base sale price as the main price
+        const basePrice = parseFloat(form.base_price.sale_price)
         
         return {
           name: form.name.trim(),
           description: form.description || null,
-          price: basePrice, // Always set to lowest price (variant or standard)
+          price: basePrice, // Main price from base pricing
           category: form.category,
           stock: parseInt(form.stock) || 0,
           images: form.images.filter(Boolean),
@@ -1124,15 +1573,21 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
           hsn_code: form.hsn_code || '32089090',
           usage_steps: form.usageSteps && form.usageSteps.length > 0 ? form.usageSteps : [],
           social_media_links: form.social_media_links || { instagram: null, facebook: null, youtube: null },
-          has_variants: form.has_variants || false,
-          variants: form.has_variants && form.variants && form.variants.length > 0 
-            ? form.variants.filter(v => v.name && v.price) // Only save complete variants
-            : [],
+          
+          // NEW: Store base pricing structure
+          base_price: form.base_price,
+          
+          // NEW: Store discount rules
+          discount_rules: form.discount_rules || [],
+          
+          // NEW: Store calculated variants
+          variants: form.variants || [],
+          
           sku: form.sku || null, // Always include SKU - required for image uploads
           ...(includeOptional && {
-            original_price:  form.original_price  ? parseFloat(form.original_price)  : null,
-            wholesale_price: form.wholesale_price ? parseFloat(form.wholesale_price) : null,
-            dealer_price:    form.dealer_price    ? parseFloat(form.dealer_price)    : null,
+            original_price:  form.base_price?.original_price ? parseFloat(form.base_price.original_price)  : null,
+            wholesale_price: form.base_price?.wholesale_price ? parseFloat(form.base_price.wholesale_price) : null,
+            dealer_price:    form.base_price?.dealer_price    ? parseFloat(form.base_price.dealer_price)    : null,
             custom_id: form.custom_id || null,
             display_product_id: form.display_product_id || null,
             brand: form.brand || null,
@@ -1273,224 +1728,159 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
             {/* ── BASIC TAB ── */}
             {activeTab === 'basic' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {/* Has Variants Toggle - ALWAYS SHOWN AT TOP */}
-                <div style={{ marginBottom: 8 }}>
-                  <label style={{ ...S.label, marginBottom: 12, display: 'block' }}>
-                    Does this product have size variants? *
-                  </label>
-                  <div style={{ display: 'flex', gap: 12 }}>
-                    <button
-                      type="button"
-                      onClick={() => setField('has_variants', false)}
-                      style={{
-                        padding: '10px 24px',
-                        borderRadius: 6,
-                        border: form.has_variants === false ? '2px solid #000' : '1px solid #ddd',
-                        background: form.has_variants === false ? '#000' : '#fff',
-                        color: form.has_variants === false ? '#fff' : '#000',
-                        fontSize: '0.95rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      No
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setField('has_variants', true)}
-                      style={{
-                        padding: '10px 24px',
-                        borderRadius: 6,
-                        border: form.has_variants === true ? '2px solid #000' : '1px solid #ddd',
-                        background: form.has_variants === true ? '#000' : '#fff',
-                        color: form.has_variants === true ? '#fff' : '#000',
-                        fontSize: '0.95rem',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                      }}
-                    >
-                      Yes
-                    </button>
+                
+                {/* Product Name and Basic Info */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <label style={S.label}>Product Name *</label>
+                    <input style={S.input} value={form.name} onChange={e => setField('name', e.target.value)} placeholder="e.g. Pearl Blue Metallic" required />
+                  </div>
+
+                  <div>
+                    <label style={S.label}>Category *</label>
+                    <select style={S.input} value={form.category} onChange={e => { setField('category', e.target.value); setField('subcategory_id', '') }}>
+                      {categories.map(c => <option key={c.name} value={c.name}>{c.name} {c.category_code && `(${c.category_code})`}</option>)}
+                    </select>
+                  </div>
+                  
+                  <div>
+                    <label style={S.label}>Subcategory</label>
+                    <select style={S.input} value={form.subcategory_id || ''} onChange={e => {
+                      const sub = subcategoriesForCategory.find(s => s.id === e.target.value)
+                      setField('subcategory_id', e.target.value)
+                      setField('subcategory', sub?.name || '')
+                    }}>
+                      <option value="">— No Subcategory —</option>
+                      {subcategoriesForCategory.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                    </select>
+                    {subcategoriesForCategory.length === 0 && form.category && (
+                      <p style={{ fontSize: '0.6875rem', color: '#AAA', fontFamily: "'Inter', sans-serif", margin: '4px 0 0' }}>
+                        No subcategories for this category yet. Add them in Admin → Subcategories.
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label style={S.label}>Stock Quantity</label>
+                    <input style={S.input} type="number" min="0" value={form.stock} onChange={e => setField('stock', e.target.value)} placeholder="10" />
+                  </div>
+                  
+                  <div>
+                    <label style={S.label}>
+                      SKU / Custom ID <span style={{ color: '#888', fontWeight: 400 }}>(auto-generated, or enter custom)</span>
+                    </label>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <input 
+                        style={{ ...S.input, flex: 1 }} 
+                        value={form.custom_id} 
+                        onChange={e => setField('custom_id', e.target.value)} 
+                        placeholder="Auto-generates from subcategory (or enter custom)"
+                      />
+                      {form.id && (form.subcategory_id || form.category) && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const newSKU = await generateSKU(form.subcategory_id, form.category)
+                            if (newSKU) {
+                              setField('custom_id', newSKU)
+                              toast.success('SKU regenerated!')
+                            }
+                          }}
+                          style={{
+                            padding: '8px 12px',
+                            background: '#2563EB',
+                            color: '#FFF',
+                            border: 'none',
+                            borderRadius: 6,
+                            fontSize: '0.75rem',
+                            cursor: 'pointer',
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          🔄 Regenerate
+                        </button>
+                      )}
+                    </div>
+                    {form.custom_id && form.category && (
+                      <div style={{ fontSize: '0.6875rem', color: '#16A34A', marginTop: 4, fontFamily: "'Inter', sans-serif" }}>
+                        ✓ Product ID will be: <strong style={{ fontFamily: "'Courier New', monospace" }}>
+                          {generateProductId(form.category, form.custom_id) || 'N/A'}
+                        </strong>
+                      </div>
+                    )}
+                    {!form.custom_id && form.category && (
+                      <div style={{ fontSize: '0.6875rem', color: '#2563EB', marginTop: 4, fontFamily: "'Inter', sans-serif" }}>
+                        💡 Select a subcategory to auto-generate SKU, or type manually
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Product ID - Auto-generated */}
+                  <div style={{ gridColumn: '1 / -1' }}>
+                    <label style={S.label}>
+                      Product ID <span style={{ color: '#888', fontWeight: 400 }}>(Auto-generated)</span>
+                    </label>
+                    {form.display_product_id ? (
+                      <div style={{ 
+                        padding: '12px 16px', 
+                        background: '#F0FDF4', 
+                        border: '2px solid #86EFAC', 
+                        borderRadius: 8, 
+                        fontFamily: "'Courier New', monospace", 
+                        fontSize: '1.125rem', 
+                        fontWeight: 700, 
+                        color: '#16A34A',
+                        textAlign: 'center',
+                        letterSpacing: '0.05em'
+                      }}>
+                        {form.display_product_id}
+                      </div>
+                    ) : (
+                      <div style={{ 
+                        padding: '12px 16px', 
+                        background: '#FFF9E6', 
+                        border: '1px dashed #FDE68A', 
+                        borderRadius: 8, 
+                        fontSize: '0.8125rem', 
+                        color: '#92400E',
+                        textAlign: 'center',
+                        fontFamily: "'Inter', sans-serif"
+                      }}>
+                        {!form.category ? 'Select a category first' : 'SKU will auto-generate when you select a subcategory or save'}
+                      </div>
+                    )}
+                    <div style={{ fontSize: '0.6875rem', color: '#888', marginTop: 6, fontFamily: "'Inter', sans-serif", textAlign: 'center' }}>
+                      Format: <strong>CATEGORY_CODE-SKU</strong> (e.g., XK-HX-001)
+                    </div>
                   </div>
                 </div>
 
+                {/* NEW: Base Pricing Section */}
+                <BasePricingSection
+                  basePrice={form.base_price || { original_price: '', wholesale_price: '', dealer_price: '', sale_price: '' }}
+                  onChange={(key, val) => setField(key, val)}
+                />
+
+                {/* NEW: Discount Rules Section */}
+                <DiscountRulesSection
+                  discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }, { quantity_ml: '', discount_percent: '' }]}
+                  onChange={(key, val) => setField(key, val)}
+                />
+
+                {/* NEW: Variants Generator Section */}
+                <VariantsGeneratorSection
+                  variantInput={form.variant_input || ''}
+                  variants={form.variants || []}
+                  basePrice={form.base_price || { original_price: '', wholesale_price: '', dealer_price: '', sale_price: '' }}
+                  discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }, { quantity_ml: '', discount_percent: '' }]}
+                  onChange={(key, val) => setField(key, val)}
+                />
+
+                {/* Rest of the form fields */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  {/* Only show fields after has_variants is selected */}
-                  {form.has_variants !== undefined && form.has_variants !== null && (
-                    <>
-                      {/* Product ID - Auto-generated from category code + SKU */}
-                      <div style={{ gridColumn: '1 / -1' }}>
-                        <label style={S.label}>
-                          Product ID <span style={{ color: '#888', fontWeight: 400 }}>(Auto-generated)</span>
-                        </label>
-                        {form.display_product_id ? (
-                          <div style={{ 
-                            padding: '12px 16px', 
-                            background: '#F0FDF4', 
-                            border: '2px solid #86EFAC', 
-                            borderRadius: 8, 
-                            fontFamily: "'Courier New', monospace", 
-                            fontSize: '1.125rem', 
-                            fontWeight: 700, 
-                            color: '#16A34A',
-                            textAlign: 'center',
-                            letterSpacing: '0.05em'
-                          }}>
-                            {form.display_product_id}
-                          </div>
-                        ) : (
-                          <div style={{ 
-                            padding: '12px 16px', 
-                            background: '#FFF9E6', 
-                            border: '1px dashed #FDE68A', 
-                            borderRadius: 8, 
-                            fontSize: '0.8125rem', 
-                            color: '#92400E',
-                            textAlign: 'center',
-                            fontFamily: "'Inter', sans-serif"
-                          }}>
-                            {!form.category ? 'Select a category first' : 'SKU will auto-generate when you select a subcategory or save'}
-                          </div>
-                        )}
-                        <div style={{ fontSize: '0.6875rem', color: '#888', marginTop: 6, fontFamily: "'Inter', sans-serif", textAlign: 'center' }}>
-                          Format: <strong>CATEGORY_CODE-SKU</strong> (e.g., XK-HX-001)
-                        </div>
-                      </div>
-                      <div>
-                        <label style={S.label}>Product Name *</label>
-                        <input style={S.input} value={form.name} onChange={e => setField('name', e.target.value)} placeholder="e.g. Pearl Blue Metallic" required />
-                      </div>
-                    </>
-                  )}
                   
-                  {/* Standard Pricing - Only show when variants are disabled */}
-                  {form.has_variants !== undefined && form.has_variants !== null && !form.has_variants && (
-                    <>
-                      <div>
-                        <label style={S.label}>Price (₹) * <span style={{ color: '#888', fontWeight: 400 }}>(normal user price)</span></label>
-                        <input style={S.input} type="number" min="0" step="0.01" value={form.price} onChange={e => setField('price', e.target.value)} placeholder="999" required />
-                      </div>
-                      <div>
-                        <label style={S.label}>Original Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(crossed out for discount)</span></label>
-                        <input style={S.input} type="number" min="0" step="0.01" value={form.original_price} onChange={e => setField('original_price', e.target.value)} placeholder="1299 (optional)" />
-                      </div>
-                      <div>
-                        <label style={S.label}>Wholesale Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(for wholesalers)</span></label>
-                        <input style={S.input} type="number" min="0" step="0.01" value={form.wholesale_price} onChange={e => setField('wholesale_price', e.target.value)} placeholder="e.g. 750" />
-                      </div>
-                      <div>
-                        <label style={S.label}>Dealer Price (₹) <span style={{ color: '#888', fontWeight: 400 }}>(for dealers)</span></label>
-                        <input style={S.input} type="number" min="0" step="0.01" value={form.dealer_price} onChange={e => setField('dealer_price', e.target.value)} placeholder="e.g. 650" />
-                      </div>
-                    </>
-                  )}
-                  
-                  {form.has_variants !== undefined && form.has_variants !== null && (
-                    <>
-                      <div>
-                        <label style={S.label}>Category *</label>
-                        <select style={S.input} value={form.category} onChange={e => { setField('category', e.target.value); setField('subcategory_id', '') }}>
-                          {categories.map(c => <option key={c.name} value={c.name}>{c.name} {c.category_code && `(${c.category_code})`}</option>)}
-                        </select>
-                      </div>
-                      <div>
-                        <label style={S.label}>Subcategory</label>
-                        <select style={S.input} value={form.subcategory_id || ''} onChange={e => {
-                          const sub = subcategoriesForCategory.find(s => s.id === e.target.value)
-                          setField('subcategory_id', e.target.value)
-                          setField('subcategory', sub?.name || '')
-                        }}>
-                          <option value="">— No Subcategory —</option>
-                          {subcategoriesForCategory.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </select>
-                        {subcategoriesForCategory.length === 0 && form.category && (
-                          <p style={{ fontSize: '0.6875rem', color: '#AAA', fontFamily: "'Inter', sans-serif", margin: '4px 0 0' }}>
-                            No subcategories for this category yet. Add them in Admin → Subcategories.
-                          </p>
-                        )}
-                      </div>
-                      <div>
-                        <label style={S.label}>Stock Quantity</label>
-                        <input style={S.input} type="number" min="0" value={form.stock} onChange={e => setField('stock', e.target.value)} placeholder="10" />
-                      </div>
-                      <div>
-                        <label style={S.label}>
-                          SKU / Custom ID <span style={{ color: '#888', fontWeight: 400 }}>(auto-generated, or enter custom)</span>
-                        </label>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <input 
-                            style={{ ...S.input, flex: 1 }} 
-                            value={form.custom_id} 
-                            onChange={e => setField('custom_id', e.target.value)} 
-                            placeholder="Auto-generates from subcategory (or enter custom)"
-                          />
-                          {form.id && (form.subcategory_id || form.category) && (
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                const newSKU = await generateSKU(form.subcategory_id, form.category)
-                                if (newSKU) {
-                                  setField('custom_id', newSKU)
-                                  toast.success('SKU regenerated!')
-                                }
-                              }}
-                              style={{
-                                padding: '8px 12px',
-                                background: '#2563EB',
-                                color: '#FFF',
-                                border: 'none',
-                                borderRadius: 6,
-                                fontSize: '0.75rem',
-                                cursor: 'pointer',
-                                fontWeight: 600,
-                                whiteSpace: 'nowrap'
-                              }}
-                            >
-                              🔄 Regenerate
-                            </button>
-                          )}
-                        </div>
-                        {form.custom_id && form.category && (
-                          <div style={{ fontSize: '0.6875rem', color: '#16A34A', marginTop: 4, fontFamily: "'Inter', sans-serif" }}>
-                            ✓ Product ID will be: <strong style={{ fontFamily: "'Courier New', monospace" }}>
-                              {generateProductId(form.category, form.custom_id) || 'N/A'}
-                            </strong>
-                          </div>
-                        )}
-                        {!form.custom_id && form.category && (
-                          <div style={{ fontSize: '0.6875rem', color: '#2563EB', marginTop: 4, fontFamily: "'Inter', sans-serif" }}>
-                            💡 Select a subcategory to auto-generate SKU, or type manually
-                          </div>
-                        )}
-                      </div>
-                      
-                      {/* Variant Pricing Message - Show when variants are enabled */}
-                      {form.has_variants === true && (
-                        <div style={{ gridColumn: '1 / -1', padding: '16px', background: '#E0F2FE', border: '1px solid #BAE6FD', borderRadius: 8, textAlign: 'center', marginTop: 8 }}>
-                          <p style={{ fontSize: '0.875rem', color: '#0369A1', fontFamily: "'Inter', sans-serif", margin: 0, fontWeight: 600 }}>
-                            ℹ️ Variant-based pricing is enabled.
-                          </p>
-                        </div>
-                      )}
-                    </>
-                  )}
-                </div>
-                
-                {/* Variants Editor - Place outside grid, before inventory */}
-                {form.has_variants === true && (
-                  <VariantsEditor
-                    variants={form.variants}
-                    hasVariants={form.has_variants}
-                    onChange={(key, val) => setField(key, val)}
-                  />
-                )}
-                
-                {form.has_variants !== undefined && form.has_variants !== null && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-                  
-                  {/* NEW INVENTORY FIELDS */}
+                  {/* INVENTORY FIELDS */}
                   <div style={{ gridColumn: '1 / -1', marginTop: 8, padding: '12px 16px', background: '#F8F8F8', borderRadius: 8 }}>
                     <h4 style={{ fontSize: '0.875rem', fontWeight: 700, color: '#333', fontFamily: "'Inter', sans-serif", marginTop: 0, marginBottom: 12 }}>
                       Inventory & Barcode Details
@@ -1669,7 +2059,6 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                     />
                   </div>
                 </div>
-                )}
               </div>
             )}
 
@@ -1796,6 +2185,9 @@ function ProductsTab({ products, categories, onRefresh }) {
   const [deleting, setDeleting] = useState(null)
   const [selected, setSelected] = useState(new Set())
   const [bulkDeleting, setBulkDeleting] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [uploadResults, setUploadResults] = useState(null)
+  const fileInputRef = useRef(null)
 
   const filtered = products.filter(p => {
     const q = search.toLowerCase()
@@ -1871,6 +2263,51 @@ function ProductsTab({ products, categories, onRefresh }) {
     setBulkDeleting(false)
   }
 
+  const handleDownloadTemplate = async () => {
+    try {
+      await productsAPI.downloadTemplate()
+      toast.success('Template downloaded successfully')
+    } catch (error) {
+      toast.error(error.message || 'Failed to download template')
+    }
+  }
+
+  const handleFileSelect = async (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    // Validate file type
+    if (!file.name.match(/\.(xlsx|xls)$/i)) {
+      toast.error('Please select an Excel file (.xlsx or .xls)')
+      return
+    }
+
+    setUploading(true)
+    setUploadResults(null)
+
+    try {
+      const results = await productsAPI.uploadExcel(file)
+      setUploadResults(results)
+      
+      if (results.success > 0) {
+        toast.success(`Successfully imported ${results.success} product${results.success > 1 ? 's' : ''}`)
+        onRefresh()
+      }
+      
+      if (results.failed > 0) {
+        toast.error(`${results.failed} product${results.failed > 1 ? 's' : ''} failed to import`)
+      }
+    } catch (error) {
+      toast.error(error.message || 'Failed to upload Excel file')
+      setUploadResults(null)
+    } finally {
+      setUploading(false)
+      if (fileInputRef.current) {
+        fileInputRef.current.value = ''
+      }
+    }
+  }
+
   return (
     <div>
       {/* Controls */}
@@ -1905,6 +2342,121 @@ function ProductsTab({ products, categories, onRefresh }) {
         >
           <Plus size={14} /> Add Product
         </button>
+      </div>
+
+      {/* Bulk Upload Section */}
+      <div style={{ background: '#F8FAFC', border: '2px dashed #CBD5E1', borderRadius: 12, padding: '20px 24px', marginBottom: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16 }}>
+          <div style={{ flex: '1 1 auto', minWidth: 200 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <Upload size={18} style={{ color: '#CA2A31' }} />
+              <h3 style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.9375rem', fontWeight: 700, color: '#000000', margin: 0 }}>
+                Bulk Product Upload
+              </h3>
+            </div>
+            <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.8125rem', color: '#64748B', margin: 0 }}>
+              Upload multiple products at once using our Excel template. Download the template, fill in your product details, and upload the file.
+            </p>
+          </div>
+          
+          <div style={{ display: 'flex', gap: 10, flexShrink: 0, flexWrap: 'wrap' }}>
+            <button
+              onClick={handleDownloadTemplate}
+              style={{ padding: '9px 16px', background: '#FFFFFF', border: '1.5px solid #E2E8F0', borderRadius: 7, color: '#475569', fontSize: '0.8125rem', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'Inter', sans-serif", transition: 'all 0.2s' }}
+              onMouseEnter={e => { e.currentTarget.style.borderColor = '#CA2A31'; e.currentTarget.style.color = '#CA2A31' }}
+              onMouseLeave={e => { e.currentTarget.style.borderColor = '#E2E8F0'; e.currentTarget.style.color = '#475569' }}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Download Template
+            </button>
+            
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls"
+              onChange={handleFileSelect}
+              style={{ display: 'none' }}
+            />
+            
+            <button
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              style={{ padding: '9px 16px', background: uploading ? '#94A3B8' : '#CA2A31', border: 'none', borderRadius: 7, color: '#FFFFFF', fontSize: '0.8125rem', fontWeight: 600, cursor: uploading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, fontFamily: "'Inter', sans-serif", opacity: uploading ? 0.7 : 1, transition: 'all 0.2s' }}
+              onMouseEnter={e => { if (!uploading) e.currentTarget.style.background = '#B02329' }}
+              onMouseLeave={e => { if (!uploading) e.currentTarget.style.background = '#CA2A31' }}
+            >
+              <Upload size={14} />
+              {uploading ? 'Uploading...' : 'Upload Excel'}
+            </button>
+          </div>
+        </div>
+
+        {/* Upload Results */}
+        {uploadResults && (
+          <div style={{ marginTop: 16, padding: 16, background: '#FFFFFF', borderRadius: 8, border: '1px solid #E2E8F0' }}>
+            <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: uploadResults.errors?.length > 0 ? 12 : 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 8, background: '#EFF6FF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Package size={18} style={{ color: '#3B82F6' }} />
+                </div>
+                <div>
+                  <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', color: '#64748B', margin: 0 }}>Total</p>
+                  <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '1.125rem', fontWeight: 700, color: '#000000', margin: 0 }}>{uploadResults.total}</p>
+                </div>
+              </div>
+              
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div style={{ width: 36, height: 36, borderRadius: 8, background: '#F0FDF4', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <CheckCircle size={18} style={{ color: '#10B981' }} />
+                </div>
+                <div>
+                  <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', color: '#64748B', margin: 0 }}>Success</p>
+                  <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '1.125rem', fontWeight: 700, color: '#10B981', margin: 0 }}>{uploadResults.success}</p>
+                </div>
+              </div>
+              
+              {uploadResults.failed > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ width: 36, height: 36, borderRadius: 8, background: '#FEF2F2', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <AlertCircle size={18} style={{ color: '#EF4444' }} />
+                  </div>
+                  <div>
+                    <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', color: '#64748B', margin: 0 }}>Failed</p>
+                    <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '1.125rem', fontWeight: 700, color: '#EF4444', margin: 0 }}>{uploadResults.failed}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Error Details */}
+            {uploadResults.errors?.length > 0 && (
+              <div style={{ marginTop: 12, padding: 12, background: '#FEF2F2', borderRadius: 6, border: '1px solid #FEE2E2' }}>
+                <p style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', fontWeight: 600, color: '#DC2626', marginBottom: 8 }}>
+                  Errors Found:
+                </p>
+                <div style={{ maxHeight: 200, overflowY: 'auto' }}>
+                  {uploadResults.errors.map((err, idx) => (
+                    <div key={idx} style={{ fontFamily: "'Inter', sans-serif", fontSize: '0.75rem', color: '#991B1B', padding: '6px 0', borderBottom: idx < uploadResults.errors.length - 1 ? '1px solid #FEE2E2' : 'none' }}>
+                      <span style={{ fontWeight: 600 }}>Row {err.row}</span>
+                      {err.product && <span> - {err.product}</span>}: {err.error}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+            
+            <button
+              onClick={() => setUploadResults(null)}
+              style={{ marginTop: 12, padding: '6px 12px', background: 'transparent', border: '1px solid #E2E8F0', borderRadius: 6, color: '#64748B', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer', fontFamily: "'Inter', sans-serif" }}
+            >
+              Clear Results
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Table */}

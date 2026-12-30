@@ -11,6 +11,7 @@ import { fetchActiveCodes, fetchUsedCodeIds, validatePromoCode, recordPromoUse, 
 import { createShiprocketOrder } from '../services/shiprocketService'
 import { supabase } from "../lib/supabase"
 import { formatINR } from "../utils/format"
+import { getProductPrice } from "../utils/productPricing"
 import toast from "react-hot-toast"
 
 const EMPTY_ADDR = { label: "Home", full_name: "", phone: "", address1: "", address2: "", city: "", state: "", pincode: "", is_default: false }
@@ -84,7 +85,7 @@ export default function CheckoutPage() {
   const location = useLocation()
   
   // Check if user is an approved wholesaler
-  const { isWholesaler } = useWholesaler()
+  const { isWholesaler, userType } = useWholesaler()
 
   // Buy Now mode: single product passed via navigation state, bypasses cart
   const buyNowData = location.state?.buyNow || null
@@ -95,15 +96,19 @@ export default function CheckoutPage() {
 
   // Normalise items into the same shape as cart items so the rest of the page works identically
   const items = isBuyNow
-    ? [{ id: `buynow_${buyNowData.product.id}`, product_id: buyNowData.product.id, quantity: buyNowData.quantity, products: buyNowData.product }]
+    ? [{
+        id: `buynow_${buyNowData.product.id}`,
+        product_id: buyNowData.product.id,
+        quantity: buyNowData.quantity,
+        products: buyNowData.product,
+        selectedVariant: buyNowData.product.selectedVariant // Include variant info
+      }]
     : (selectedFromCart || cartItems)
 
-  // Calculate total using wholesale prices for wholesalers
+  // Calculate total using the same selected variant/base price as the cart.
   const total = items.reduce((s, i) => {
     const product = i.products || {}
-    const price = isWholesaler && product.wholesale_price 
-      ? product.wholesale_price 
-      : product.price || 0
+    const price = getProductPrice(product, userType, i.selectedVariant)
     return s + price * i.quantity
   }, 0)
 
@@ -328,7 +333,7 @@ export default function CheckoutPage() {
                   name: item.products?.name || 'Product',
                   sku: item.products?.custom_id || item.product_id.toString(),
                   units: item.quantity,
-                  selling_price: isWholesaler && item.products?.wholesale_price ? item.products.wholesale_price : (item.products?.price || 0),
+                  selling_price: getProductPrice(item.products, userType, item.selectedVariant),
                   discount: 0,
                   tax: 0,
                   hsn: ''
@@ -568,7 +573,7 @@ export default function CheckoutPage() {
           order_id: order.id,
           product_id: item.product_id,
           quantity: item.quantity,
-          price: item.products?.price || 0,
+          price: getProductPrice(item.products, userType, item.selectedVariant),
         }))
         await supabase.from("order_items").insert(orderItems)
         createdOrderIds.push(displayOrderId)
@@ -805,8 +810,11 @@ export default function CheckoutPage() {
           <h2 className="text-black font-semibold mb-4">Order Summary</h2>
           <div className="space-y-2 mb-4 max-h-48 overflow-y-auto">
             {items.map(item => {
+              const product = item.products || {}
+              const itemPrice = getProductPrice(product, userType, item.selectedVariant)
+              
               // Check if this specific item qualifies for the applied promo
-              const itemOriginal = (item.products?.price || 0) * item.quantity
+              const itemOriginal = itemPrice * item.quantity
               const itemDiscount = appliedPromo
                 ? (() => {
                     const p = appliedPromo.promo
@@ -815,16 +823,23 @@ export default function CheckoutPage() {
                       (item.products?.category || '').toLowerCase() !== p.applicable_category.toLowerCase()) return 0
                     // Per-item min price filter (when no category filter)
                     if (!p.applicable_category && p.min_order_amount &&
-                      (item.products?.price || 0) < p.min_order_amount) return 0
+                      itemPrice < p.min_order_amount) return 0
                     if (p.discount_type === 'percentage') return Math.floor((itemOriginal * p.discount_value) / 100)
                     // flat: spread proportionally across qualifying items
                     return 0 // handled at subtotal level for flat
                   })()
                 : 0
               const itemFinal = itemOriginal - itemDiscount
+              
+              // Build display name with variant info
+              let displayName = item.products?.name || 'Product'
+              if (item.selectedVariant && item.selectedVariant.name) {
+                displayName += ` (${item.selectedVariant.name})`
+              }
+              
               return (
                 <div key={item.id || item.product_id} className="flex justify-between text-sm">
-                  <span className="text-gray-700 truncate mr-2">{item.products?.name} &times; {item.quantity}</span>
+                  <span className="text-gray-700 truncate mr-2">{displayName} &times; {item.quantity}</span>
                   <div className="text-right flex-shrink-0">
                     {itemDiscount > 0 && <p className="text-gray-400 line-through text-xs">{formatINR(itemOriginal)}</p>}
                     <span className={`font-medium ${itemDiscount > 0 ? 'text-green-600' : 'text-black'}`}>{formatINR(itemFinal)}</span>

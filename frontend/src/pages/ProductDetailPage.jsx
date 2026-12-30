@@ -11,6 +11,7 @@ import { useRecentlyViewedStore } from '../store/recentlyViewedStore'
 import { useWholesaler } from '../hooks/useWholesaler'
 import { supabase } from '../lib/supabase'
 import { formatINR } from '../utils/format'
+import { getProductPrice, getStartingProductPrice, getVariantWithExtraQuantity } from '../utils/productPricing'
 import TechnicalBar from '../components/TechnicalBar'
 import TechnicalSpecs from '../components/TechnicalSpecs'
 import RelatedBundles from '../components/RelatedBundles'
@@ -27,7 +28,7 @@ export default function ProductDetailPage() {
   const { add: addRecentlyViewed } = useRecentlyViewedStore()
   
   // Check if user is an approved wholesaler
-  const { isWholesaler } = useWholesaler()
+  const { isWholesaler, userType } = useWholesaler()
 
   const [product, setProduct] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -40,23 +41,22 @@ export default function ProductDetailPage() {
   const [showStickyBar, setShowStickyBar] = useState(false)
   const [selectedSize, setSelectedSize] = useState(null)
   const [selectedVariant, setSelectedVariant] = useState(null) // Store the full variant object
+  const [baseVariant, setBaseVariant] = useState(null)
   const [quantity, setQuantity] = useState(1)
+  const [customQuantityOpen, setCustomQuantityOpen] = useState(false)
+
+  const customQuantities = [
+    ...Array.from({ length: 10 }, (_, index) => (index + 1) * 100),
+    ...Array.from({ length: 4 }, (_, index) => (index + 2) * 1000),
+  ]
 
   const mediaRef = useRef(null)
 
   const wishlisted = product ? isWishlisted(product.id) : false
   const inCart = product ? items.some(i => i.product_id === product.id) : false
   
-  // Determine price to display based on wholesaler status and selected variant
-  let displayPrice = product?.price || 0
-  
-  if (selectedVariant) {
-    // If variant is selected, use variant price
-    displayPrice = selectedVariant.price || 0
-  } else if (product && isWholesaler && product.wholesale_price) {
-    // If wholesaler and no variant, use wholesale price
-    displayPrice = product.wholesale_price
-  }
+  // Resolve the current user's price from the selected variant or base product.
+  const displayPrice = getProductPrice(product, userType, selectedVariant)
   
   // Check if there's a wholesale discount
   const hasWholesaleDiscount = product && isWholesaler && product.wholesale_price && product.wholesale_price < product.price
@@ -169,14 +169,12 @@ export default function ProductDetailPage() {
     
     setAddingCart(true)
     try {
-      // Add to cart with selected quantity and variant info
-      for (let i = 0; i < quantity; i++) {
-        await addToCart({
-          ...product,
-          selectedVariant: selectedVariant, // Include variant info
-          price: displayPrice // Use the display price (which accounts for variant)
-        }, user.id)
-      }
+      // Add the selected quantity once and retain the selected variant price.
+      await addToCart({
+        ...product,
+        selectedVariant,
+        price: displayPrice
+      }, user.id, quantity)
       toast.success(`Added ${quantity} item(s) to cart!`)
     } catch (e) {
       toast.error(e.message || 'Failed to add to cart')
@@ -429,7 +427,7 @@ export default function ProductDetailPage() {
                       Starting from
                     </p>
                     <p className="text-4xl font-bold" style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
-                      {formatINR(Math.min(...product.variants.map(v => parseFloat(v.price))))}
+                      {formatINR(getStartingProductPrice(product, userType))}
                     </p>
                   </div>
                 ) : (
@@ -552,12 +550,21 @@ export default function ProductDetailPage() {
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {product.variants.map((variant, idx) => {
-                    const isSelected = selectedVariant?.name === variant.name
+                    const isSelected = baseVariant?.name === variant.name
+                    
+                    // Calculate the display price for this variant based on user type
+                    let variantDisplayPrice = variant.price || 0
+                    if (userType === 'dealer' && variant.dealer_price) {
+                      variantDisplayPrice = variant.dealer_price
+                    } else if ((userType === 'wholesaler' || userType === 'distributor') && variant.wholesale_price) {
+                      variantDisplayPrice = variant.wholesale_price
+                    }
                     
                     return (
                       <button
                         key={idx}
                         onClick={() => {
+                          setBaseVariant(variant)
                           setSelectedVariant(variant)
                           setQuantity(1) // Reset quantity when variant changes
                         }}
@@ -576,12 +583,72 @@ export default function ProductDetailPage() {
                         }}>
                         <span className="font-semibold">{variant.name}</span>
                         <span className="text-xs font-bold">
-                          ₹{parseFloat(variant.price).toLocaleString('en-IN')}
+                          ₹{parseFloat(variantDisplayPrice).toLocaleString('en-IN')}
                         </span>
                       </button>
                     )
                   })}
                 </div>
+
+                {baseVariant && (
+                <div className="mt-4 pt-4" style={{ borderTop: '1px solid #E0E0E0' }}>
+                  <p className="text-xs font-bold uppercase tracking-wider mb-2 block"
+                    style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
+                    Add extra quantity
+                  </p>
+                  <div className="relative w-full sm:w-72">
+                    <button
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={customQuantityOpen}
+                      onClick={() => setCustomQuantityOpen(open => !open)}
+                      className={`w-full h-11 px-3 flex items-center justify-between rounded-lg bg-white border-2 font-semibold transition-colors ${customQuantityOpen ? 'border-[#CA2A31] shadow-[0_0_0_3px_rgba(202,42,49,0.12)]' : 'border-gray-300 hover:border-[#CA2A31]'}`}
+                      style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
+                      <span>{selectedVariant?.extra_quantity_ml ? `+ ${selectedVariant.extra_quantity_ml} ml` : 'Select extra quantity'}</span>
+                      <span className={`text-[#CA2A31] text-lg leading-none transition-transform ${customQuantityOpen ? 'rotate-180' : ''}`}>⌄</span>
+                    </button>
+                    {customQuantityOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Custom quantity in millilitres"
+                        className="absolute z-30 left-0 right-0 mt-2 max-h-64 overflow-y-auto rounded-lg border-2 border-black bg-white p-1 shadow-[0_10px_25px_rgba(0,0,0,0.18)]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedVariant(baseVariant)
+                            setQuantity(1)
+                            setCustomQuantityOpen(false)
+                          }}
+                          className="w-full text-left px-3 py-2 rounded-md text-sm text-gray-500 hover:bg-gray-100 transition-colors"
+                          style={{ fontFamily: "'Inter', sans-serif" }}>
+                          No extra quantity
+                        </button>
+                        {customQuantities.map(ml => {
+                          const isSelected = selectedVariant?.extra_quantity_ml === ml
+                          return (
+                            <button
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              key={ml}
+                              onClick={() => {
+                                const combinedVariant = getVariantWithExtraQuantity(product, baseVariant, ml, userType)
+                                if (combinedVariant) setSelectedVariant(combinedVariant)
+                                setQuantity(1)
+                                setCustomQuantityOpen(false)
+                              }}
+                              className={`w-full text-left px-3 py-2 rounded-md text-sm font-semibold transition-colors ${isSelected ? 'bg-[#CA2A31] text-white' : 'text-black hover:bg-red-50 hover:text-[#CA2A31]'}`}
+                              style={{ fontFamily: "'Inter', sans-serif" }}>
+                              + {ml} ml
+                            </button>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">Add 100 ml to 5,000 ml to the selected variant.</p>
+                </div>
+                )}
                 
                 {/* Quantity Selector - shown when variant is selected */}
                 {selectedVariant && (
