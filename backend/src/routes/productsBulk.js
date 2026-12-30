@@ -312,7 +312,7 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
 
           let { data: subcategory } = await supabase
             .from('subcategories')
-            .select('id, name, subcategory_code')
+            .select('id, name')
             .ilike('name', approvedSubcategoryName)
             .limit(1)
             .maybeSingle()
@@ -322,7 +322,7 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
           if (!subcategory && approvedSubcategoryName === 'Kustom Signature') {
             ({ data: subcategory } = await supabase
               .from('subcategories')
-              .select('id, name, subcategory_code')
+              .select('id, name')
               .ilike('name', 'Kustom Signatures')
               .limit(1)
               .maybeSingle())
