@@ -61,6 +61,55 @@ const emptyProduct = () => ({
 const emptyBar  = () => ({ title: '', labels: ['', '', ''], selected_value: '' })
 const emptySpec = () => ({ spec_name: '', spec_value: '' })
 
+const parseVariantQuantityMl = (value) => {
+  const text = String(value ?? '').trim().toLowerCase()
+  const quantity = parseFloat(text.replace(/[^0-9.]/g, ''))
+  if (!Number.isFinite(quantity) || quantity <= 0) return null
+  return text.includes('l') && !text.includes('ml') ? quantity * 1000 : quantity
+}
+
+const calculateVariantPriceFromBase = (variantName, basePrice, discountRules, priceType) => {
+  const baseAmount = Number(basePrice?.[priceType])
+  const baseQuantity = Number(basePrice?.base_quantity_ml)
+  const quantity = parseVariantQuantityMl(variantName)
+  if (!Number.isFinite(baseAmount) || baseAmount < 0 || !Number.isFinite(baseQuantity) || baseQuantity <= 0 || !quantity) {
+    return null
+  }
+
+  let calculated = (quantity / baseQuantity) * baseAmount
+  const rule = (discountRules || []).slice(0, 1).find((item) => {
+    const threshold = Number(item?.quantity_ml)
+    const percent = Number(item?.discount_percent)
+    return Number.isFinite(threshold) && threshold > 0 && Number.isFinite(percent) && percent > 0
+  })
+
+  if (rule) {
+    const units = Math.floor(quantity / Number(rule.quantity_ml))
+    const discountPercent = Math.min(units * Number(rule.discount_percent), 50)
+    calculated -= (calculated * discountPercent) / 100
+  }
+
+  return Math.round(calculated * 100) / 100
+}
+
+const recalculateExistingVariants = (variants, basePrice, discountRules) =>
+  (variants || []).map((variant) => {
+    const updated = { ...variant }
+    const priceFields = [
+      ['original_price', 'original_price'],
+      ['wholesale_price', 'wholesale_price'],
+      ['dealer_price', 'dealer_price'],
+      ['price', 'sale_price'],
+    ]
+
+    priceFields.forEach(([variantField, baseField]) => {
+      const calculated = calculateVariantPriceFromBase(variant.name, basePrice, discountRules, baseField)
+      if (calculated !== null) updated[variantField] = calculated
+    })
+
+    return updated
+  })
+
 // ─────────────────────────────────────────────
 // STAT CARD
 // ─────────────────────────────────────────────
@@ -1418,6 +1467,23 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
       setDbCategories(catRes.data || [])
     }).catch(() => {})
   }, [])
+
+  // Recalculate stored variants whenever an admin changes the base pricing or
+  // discount rule while editing an existing product. Variant generation only
+  // runs when variants are first created, so this keeps saved variants in sync
+  // with later price changes too.
+  useEffect(() => {
+    if (!form.variants?.length) return
+
+    const recalculated = recalculateExistingVariants(form.variants, form.base_price, form.discount_rules)
+    const changed = recalculated.some((variant, index) => {
+      const current = form.variants[index]
+      return ['original_price', 'wholesale_price', 'dealer_price', 'price']
+        .some((field) => Number(variant[field]) !== Number(current[field]))
+    })
+
+    if (changed) setForm((current) => ({ ...current, variants: recalculated }))
+  }, [form.base_price, form.discount_rules])
 
   // Filter subcategories when category changes
   useEffect(() => {
