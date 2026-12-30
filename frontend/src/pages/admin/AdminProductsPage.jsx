@@ -21,11 +21,16 @@ import toast from 'react-hot-toast'
 const CATEGORIES_DEFAULT = ['Xtreme Kolorz', 'Xtreme Wrap', 'Accessories', 'Wholesale']
 
 const SUBCATEGORY_CODE_BY_NAME = {
+  KUSTOMSIGNATURE: 'KS',
+  KUSTOMSIGNATURES: 'KS',
+  REALCANDY: 'RC',
   PRISMX: 'PX',
   MONOX: 'MX',
   METALX: 'ML',
   SHIFTX: 'SX',
   OEMX: 'OX',
+  CARBONX: 'CX',
+  HYPERX: 'HX',
 }
 
 const getCanonicalSubcategoryCode = (name) => {
