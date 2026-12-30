@@ -20,7 +20,7 @@ export const categoryRepository = {
       .from('categories')
       .select(`
         id, name, slug, description, image_url, sort_order, is_active,
-        subcategories(id, name, slug, description, image_url, sort_order, is_active)
+        subcategories(id, name, slug, subcategory_code, description, image_url, sort_order, is_active)
       `)
       .order('sort_order', { referencedTable: 'subcategories', ascending: true });
 
@@ -116,7 +116,7 @@ export const categoryRepository = {
     let q = supabase
       .from('subcategories')
       .select(`
-        id, name, slug, description, image_url, sort_order, is_active,
+        id, name, slug, subcategory_code, description, image_url, sort_order, is_active,
         seo_title, seo_description, created_at,
         category:categories(id, name, slug, image_url)
       `)
@@ -139,7 +139,7 @@ export const categoryRepository = {
     const { data, error } = await supabase
       .from('subcategories')
       .select(`
-        id, name, slug, description, image_url, sort_order, is_active,
+        id, name, slug, subcategory_code, description, image_url, sort_order, is_active,
         seo_title, seo_description, created_at,
         category:categories(id, name, slug, image_url),
         banners:subcategory_banners(

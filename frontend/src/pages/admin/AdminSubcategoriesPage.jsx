@@ -9,6 +9,7 @@ import toast from 'react-hot-toast'
 const emptyForm = () => ({
   category_id: '',
   name: '',
+  subcategory_code: '',
   slug: '',
   description: '',
   image_url: '',
@@ -60,6 +61,7 @@ export default function AdminSubcategoriesPage() {
     setForm({
       category_id: sub.category?.id || sub.category_id || '',
       name: sub.name || '',
+      subcategory_code: sub.subcategory_code || '',
       slug: sub.slug || '',
       description: sub.description || '',
       image_url: sub.image_url || '',
@@ -80,6 +82,7 @@ export default function AdminSubcategoriesPage() {
       const payload = {
         category_id: form.category_id,
         name: form.name.trim(),
+        subcategory_code: form.subcategory_code.trim().toUpperCase() || null,
         slug: form.slug.trim() || form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-'),
         description: form.description || null,
         image_url: form.image_url || null,
@@ -202,7 +205,7 @@ export default function AdminSubcategoriesPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: '#FAFAFA', borderBottom: '1px solid #F0F0F0' }}>
-                  {['Subcategory', 'Parent Category', 'Slug', 'Order', 'Status', 'Actions'].map(h => (
+                  {['Subcategory', 'Code', 'Parent Category', 'Slug', 'Order', 'Status', 'Actions'].map(h => (
                     <th key={h} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '0.6875rem', fontWeight: 700, color: '#999', fontFamily: "'Inter', sans-serif", letterSpacing: '0.08em', textTransform: 'uppercase' }}>{h}</th>
                   ))}
                 </tr>
@@ -223,6 +226,9 @@ export default function AdminSubcategoriesPage() {
                         )}
                         <span style={{ fontSize: '0.875rem', fontWeight: 600, color: '#000', fontFamily: "'Inter', sans-serif" }}>{sub.name}</span>
                       </div>
+                    </td>
+                    <td style={{ padding: '12px 16px', fontSize: '0.8125rem', color: '#333', fontWeight: 700, fontFamily: "'Inter', sans-serif" }}>
+                      {sub.subcategory_code || '—'}
                     </td>
                     <td style={{ padding: '12px 16px', fontSize: '0.8125rem', color: '#666', fontFamily: "'Inter', sans-serif" }}>
                       {sub.category?.name || '—'}
@@ -259,7 +265,7 @@ export default function AdminSubcategoriesPage() {
                   </tr>
                 ))}
                 {filtered.length === 0 && (
-                  <tr><td colSpan={6} style={{ padding: 48, textAlign: 'center', color: '#AAA', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem' }}>
+                  <tr><td colSpan={7} style={{ padding: 48, textAlign: 'center', color: '#AAA', fontFamily: "'Inter', sans-serif", fontSize: '0.875rem' }}>
                     {search || filterCat ? 'No subcategories match your filters.' : 'No subcategories yet. Add one above.'}
                   </td></tr>
                 )}
@@ -290,6 +296,11 @@ export default function AdminSubcategoriesPage() {
                   <div>
                     <label style={S.label}>Subcategory Name *</label>
                     <input style={S.input} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="e.g. Kustom Signatures" required />
+                  </div>
+                  <div>
+                    <label style={S.label}>Subcategory Code</label>
+                    <input style={S.input} value={form.subcategory_code} onChange={e => setForm(f => ({ ...f, subcategory_code: e.target.value.toUpperCase() }))} placeholder="e.g. PX" maxLength={10} />
+                    <p style={{ fontSize: '0.6875rem', color: '#888', margin: '4px 0 0', fontFamily: "'Inter', sans-serif" }}>Used as the SKU prefix for products in this subcategory.</p>
                   </div>
                   <div>
                     <label style={S.label}>URL Slug</label>
