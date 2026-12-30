@@ -1921,22 +1921,27 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                   </div>
                 </div>
 
-                {/* NEW: Base Pricing Section */}
-                <BasePricingSection
-                  basePrice={form.base_price || { original_price: '', wholesale_price: '', dealer_price: '', sale_price: '' }}
-                  onChange={(key, val) => setField(key, val)}
-                />
+                {/* NEW: Base Pricing Section - Hidden for Accessories */}
+                {form.category !== 'Accessories' && (
+                  <BasePricingSection
+                    basePrice={form.base_price || { original_price: '', wholesale_price: '', dealer_price: '', sale_price: '' }}
+                    onChange={(key, val) => setField(key, val)}
+                  />
+                )}
 
-                {/* NEW: Discount Rule Section */}
-                <DiscountRulesSection
-                  discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }]}
-                  onChange={(key, val) => setField(key, val)}
-                />
+                {/* NEW: Discount Rule Section - Hidden for Accessories */}
+                {form.category !== 'Accessories' && (
+                  <DiscountRulesSection
+                    discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }]}
+                    onChange={(key, val) => setField(key, val)}
+                  />
+                )}
 
-                {/* NEW: Variants Generator Section */}
-                <VariantsGeneratorSection
-                  variantInput={form.variant_input || ''}
-                  variants={form.variants || []}
+                {/* NEW: Variants Generator Section - Hidden for Accessories */}
+                {form.category !== 'Accessories' && (
+                  <VariantsGeneratorSection
+                    variantInput={form.variant_input || ''}
+                    variants={form.variants || []}
                   basePrice={form.base_price || { original_price: '', wholesale_price: '', dealer_price: '', sale_price: '' }}
                   discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }]}
                   onChange={(key, val) => setField(key, val)}

@@ -59,7 +59,7 @@ export default function KustomKultorPage() {
         <meta name="description" content="Explore automotive inspiration, how-to guides, and industry insights from Kustom Koats." />
       </Helmet>
 
-      <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
+      <div className="min-h-screen" style={{ background: "#FFFFFF", paddingTop: "80px" }}>
         <PageBanner pageIdentifier="kulture" fallback={
         <section className="relative py-20" style={{ background: "#000000" }}>
           <div className="max-w-7xl mx-auto px-6 lg:px-12 xl:px-20 text-center">
