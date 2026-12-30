@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+﻿import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
@@ -13,7 +13,7 @@ export default function PageBanner({ pageIdentifier, fallback = null }) {
 
   const fetchBanners = async () => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/page-banners/page/${pageIdentifier}`)
+      const response = await fetch(${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/page-banners/page/)
       const data = await response.json()
       if (data.success && data.data?.length > 0) {
         setBanners(data.data)
@@ -49,7 +49,7 @@ export default function PageBanner({ pageIdentifier, fallback = null }) {
   if (loading) {
     if (fallback) return fallback
     return (
-      <div className="relative w-full h-64 md:h-96 bg-gray-200 animate-pulse" />
+      <div className="relative w-full bg-gray-200 animate-pulse" style={{ marginTop: '80px', height: '300px' }} />
     )
   }
 
@@ -60,36 +60,41 @@ export default function PageBanner({ pageIdentifier, fallback = null }) {
   const currentBanner = banners[currentIndex]
 
   return (
-    <div className="relative w-full h-64 md:h-96 overflow-hidden bg-gray-900">
-      {/* Banner Image with Overlay */}
-      <div
-        className="absolute inset-0 bg-cover bg-center transition-opacity duration-500"
-        style={{ backgroundImage: `url(${currentBanner.image_url})` }}
-      >
-        <div className="absolute inset-0 bg-black/40" />
-      </div>
-
-      {/* Banner Content */}
-      <div className="relative z-10 h-full flex items-center justify-center text-center px-4">
-        <div className="max-w-4xl">
-          {currentBanner.title && (
-            <h1 className="text-3xl md:text-5xl font-bold text-white mb-4 drop-shadow-lg">
-              {currentBanner.title}
-            </h1>
-          )}
-          {currentBanner.subtitle && (
-            <p className="text-lg md:text-2xl text-white mb-6 drop-shadow-md">
-              {currentBanner.subtitle}
-            </p>
-          )}
-          {currentBanner.link_url && currentBanner.link_text && (
-            <Link
-              to={currentBanner.link_url}
-              className="inline-block bg-[#CA2A31] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[#A01F25] transition-colors shadow-lg"
-            >
-              {currentBanner.link_text}
-            </Link>
-          )}
+    <div className="relative w-full overflow-hidden bg-gray-900" style={{ marginTop: '80px' }}>
+      {/* Banner Image Container - preserves aspect ratio */}
+      <div className="relative w-full">
+        <img 
+          src={currentBanner.image_url} 
+          alt={currentBanner.title || 'Banner'}
+          className="w-full h-auto object-contain block transition-opacity duration-500"
+        />
+        {/* Overlay for text readability */}
+        {(currentBanner.title || currentBanner.subtitle || currentBanner.link_url) && (
+          <div className="absolute inset-0 bg-black/30" />
+        )}
+        
+        {/* Banner Content Overlay */}
+        <div className="absolute inset-0 z-10 flex items-center justify-center text-center px-4">
+          <div className="max-w-4xl">
+            {currentBanner.title && (
+              <h1 className="text-3xl md:text-5xl font-bold text-white mb-4 drop-shadow-lg">
+                {currentBanner.title}
+              </h1>
+            )}
+            {currentBanner.subtitle && (
+              <p className="text-lg md:text-2xl text-white mb-6 drop-shadow-md">
+                {currentBanner.subtitle}
+              </p>
+            )}
+            {currentBanner.link_url && currentBanner.link_text && (
+              <Link
+                to={currentBanner.link_url}
+                className="inline-block bg-[#CA2A31] text-white px-8 py-3 rounded-lg font-semibold hover:bg-[#A01F25] transition-colors shadow-lg"
+              >
+                {currentBanner.link_text}
+              </Link>
+            )}
+          </div>
         </div>
       </div>
 
@@ -120,12 +125,8 @@ export default function PageBanner({ pageIdentifier, fallback = null }) {
             <button
               key={index}
               onClick={() => goToSlide(index)}
-              className={`w-3 h-3 rounded-full transition-all ${
-                index === currentIndex
-                  ? 'bg-white w-8'
-                  : 'bg-white/50 hover:bg-white/75'
-              }`}
-              aria-label={`Go to slide ${index + 1}`}
+              className={w-3 h-3 rounded-full transition-all }
+              aria-label={Go to slide }
             />
           ))}
         </div>
