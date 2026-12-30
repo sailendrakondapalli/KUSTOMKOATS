@@ -107,6 +107,7 @@ const categoryCode = {
 
 const subcategoryCode = {
   'Kustom Signature': 'KS',
+  'Kustom Signatures': 'KS',
   'Real Candy': 'RC',
   'Mono X': 'MX',
   'Metal X': 'ML',
@@ -117,6 +118,23 @@ const subcategoryCode = {
   'Hyper X': 'HX',
 }
 const VALID_SUBCATEGORY_NAMES = Object.keys(subcategoryCode)
+
+const normalizeSubcategoryValue = (value) => toText(value).toLowerCase().replace(/\s+/g, ' ')
+
+const findConfiguredSubcategoryName = (value) => {
+  const normalizedValue = normalizeSubcategoryValue(value)
+  if (!normalizedValue) return null
+
+  const nameMatch = VALID_SUBCATEGORY_NAMES.find(
+    (nameValue) => normalizeSubcategoryValue(nameValue) === normalizedValue,
+  )
+  if (nameMatch) return nameMatch
+
+  const codeMatch = Object.entries(subcategoryCode).find(
+    ([, code]) => code.toLowerCase() === normalizedValue,
+  )
+  return codeMatch?.[0] || null
+}
 
 const getSubcategoryCode = (subcategoryName, existingCode = '') => {
   const normalizedName = toText(subcategoryName)
@@ -183,47 +201,21 @@ const getColumn = (row, ...names) => {
 // Generate the template used by the current Add New Product form.
 router.get('/template', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const sampleData = [{
-      'Product Name *': 'Sample Product',
-      Description: 'Professional grade automotive product',
-      'Category *': 'Xtreme Kolorz',
-      Subcategory: 'Kustom Signature',
-      'Stock Quantity': 50,
-      'SKU / Custom ID': 'AUTO',
-      SKU: '',
-      'Product ID': 'AUTO',
-      'HSN/SAC Code': DEFAULT_HSN,
-      Brand: 'Kustom Koats',
-      Colour: 'Pearl Red',
-      Finish: 'Metallic',
-      'GTIN/EAN': '',
-      'Internal Barcode': '',
-      'Barcode Type': 'Code 128',
-      'MRP (₹)': 2499,
-      Status: 'Active',
-      'Tags (comma-separated)': 'paint, automotive, custom',
-      'Images (comma-separated URLs)': '',
-      'Base Size / Quantity (ML) *': 250,
-      'Base Original Price (₹)': 2499,
-      'Base Wholesale Price (₹)': 1800,
-      'Base Dealer Price (₹)': 1950,
-      'Base Sale Price (₹) *': 2200,
-      'Discount Quantity (ML)': 500,
-      'Discount Percent per Unit (%)': 2,
-      'Variant Sizes (comma-separated)': '500ml, 1000ml, 2000ml',
-      'Tech Details Title': 'Why It Performs',
-      'Tech Details Description': 'Engineered for professionals and enthusiasts',
-      'Usage Steps (JSON)': '[{"step":1,"description":"Clean the surface thoroughly"}]',
-      'Instagram URL': '',
-      'Facebook URL': '',
-      'YouTube URL': '',
-      'Technical Bars (JSON)': '[{"title":"Color Vibe","labels":["Warm","Neutral","Cool"],"selected_value":"Cool"}]',
-      'Technical Specs (JSON)': '[{"spec_name":"Paint Type","spec_value":"Peelable Paint"}]',
-    }]
+    const headers = [
+      'Product Name *', 'Description', 'Category *', 'Subcategory', 'Stock Quantity',
+      'SKU / Custom ID', 'SKU', 'Product ID', 'HSN/SAC Code', 'Brand', 'Colour', 'Finish',
+      'GTIN/EAN', 'Internal Barcode', 'Barcode Type', 'MRP (₹)', 'Status',
+      'Tags (comma-separated)', 'Images (comma-separated URLs)', 'Base Size / Quantity (ML) *',
+      'Base Original Price (₹)', 'Base Wholesale Price (₹)', 'Base Dealer Price (₹)',
+      'Base Sale Price (₹) *', 'Discount Quantity (ML)', 'Discount Percent per Unit (%)',
+      'Variant Sizes (comma-separated)', 'Tech Details Title', 'Tech Details Description',
+      'Usage Steps (JSON)', 'Instagram URL', 'Facebook URL', 'YouTube URL',
+      'Technical Bars (JSON)', 'Technical Specs (JSON)',
+    ]
 
     const workbook = XLSX.utils.book_new()
-    const productsSheet = XLSX.utils.json_to_sheet(sampleData)
-    productsSheet['!cols'] = Object.keys(sampleData[0]).map((header) => ({
+    const productsSheet = XLSX.utils.aoa_to_sheet([headers])
+    productsSheet['!cols'] = headers.map((header) => ({
       wch: Math.min(Math.max(header.length + 4, 16), 45),
     }))
     XLSX.utils.book_append_sheet(workbook, productsSheet, 'Products')
@@ -245,7 +237,9 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
 
     const workbook = XLSX.read(req.file.buffer, { type: 'buffer' })
     const worksheet = workbook.Sheets[workbook.SheetNames[0]]
-    const rawData = XLSX.utils.sheet_to_json(worksheet, { defval: '' })
+    const rawData = XLSX.utils.sheet_to_json(worksheet, { defval: '' }).filter((row) =>
+      Object.values(row).some((value) => toText(value) !== ''),
+    )
     if (!rawData.length) return res.status(400).json({ error: 'Excel file is empty' })
 
     const results = { total: rawData.length, success: 0, failed: 0, errors: [] }
@@ -306,24 +300,33 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
               }))
             : []
 
-        const subcategoryInput = toText(getColumn(row, 'Subcategory'))
+        const subcategoryInput = toText(getColumn(row, 'Subcategory', 'Subcategory Name', 'Subcategory Code'))
         let subcategoryId = null
         let subcategoryName = null
         let subcategoryCodeValue = ''
         if (subcategoryInput) {
-          const approvedSubcategoryName = VALID_SUBCATEGORY_NAMES.find(
-            (nameValue) => nameValue.toLowerCase() === subcategoryInput.toLowerCase(),
-          )
+          const approvedSubcategoryName = findConfiguredSubcategoryName(subcategoryInput)
           if (!approvedSubcategoryName) {
-            throw new Error(`Subcategory must be one of: ${VALID_SUBCATEGORY_NAMES.join(', ')}`)
+            throw new Error(`Subcategory must be a configured name or code (for example: Kustom Signatures or KS)`)
           }
 
-          const { data: subcategory } = await supabase
+          let { data: subcategory } = await supabase
             .from('subcategories')
             .select('id, name, subcategory_code')
             .ilike('name', approvedSubcategoryName)
             .limit(1)
             .maybeSingle()
+
+          // Older seed data uses the plural canonical name while the original
+          // upload template used the singular form.
+          if (!subcategory && approvedSubcategoryName === 'Kustom Signature') {
+            ({ data: subcategory } = await supabase
+              .from('subcategories')
+              .select('id, name, subcategory_code')
+              .ilike('name', 'Kustom Signatures')
+              .limit(1)
+              .maybeSingle())
+          }
           if (!subcategory) throw new Error(`Subcategory is not present in the database: ${approvedSubcategoryName}`)
           subcategoryId = subcategory.id
           subcategoryName = subcategory.name

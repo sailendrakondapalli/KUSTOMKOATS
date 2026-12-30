@@ -1,4 +1,4 @@
-﻿# Bulk Product Upload Guide (Current Format)
+# Bulk Product Upload Guide (Current Format)
 
 The Admin â†’ Products page provides a **Bulk Product Upload** section. Download the template from that page, fill one product per row, and upload the completed `.xlsx` or `.xls` file.
 
@@ -22,7 +22,7 @@ The generated workbook contains:
 ### Product and inventory details
 
 - **Description**
-- **Subcategory Code**: an existing subcategory code. It is also used when generating an automatic SKU.
+- **Subcategory**: an existing subcategory name or code. For example, use `Kustom Signatures` (or the legacy spelling `Kustom Signature`) or `KS`. It is also used when generating an automatic SKU.
 - **SKU / Custom ID**: use `AUTO` to generate a SKU when a valid subcategory code is supplied, or enter a custom value.
 - **Product ID**: use `AUTO` to generate the display product ID from the SKU, or enter a custom value.
 - **HSN/SAC Code**: defaults to `32089090` when blank.
