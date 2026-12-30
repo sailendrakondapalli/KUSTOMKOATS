@@ -7,6 +7,8 @@ import { ArrowRight, Shield, CheckCircle, Star, Palette, Sparkles, Zap, Award, T
 import { fetchProducts } from "../services/productService"
 import { supabase } from "../lib/supabase"
 import ProductCard from "../components/ProductCard"
+import { useWholesaler } from "../hooks/useWholesaler"
+import { getStartingProductPrice } from "../utils/productPricing"
 import SkeletonCard from "../components/SkeletonCard"
 import ScrollReveal from "../components/ScrollReveal"
 import ReviewsSection from "../components/ReviewsSection"
@@ -525,6 +527,7 @@ function AccessoriesSection() {
 
 /* --- Kustom Signature Series Section --- */
 function SignatureSeriesSection() {
+  const { userType } = useWholesaler()
   const [subcategory, setSubcategory] = useState(null)
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -545,7 +548,7 @@ function SignatureSeriesSection() {
         if (sub?.id) {
           const { data: prods, error: prodsError } = await supabase
             .from('products')
-            .select('id, name, price, images, category, subcategory_id')
+            .select('id, name, price, wholesale_price, dealer_price, variants, has_variants, images, category, subcategory_id')
             .eq('subcategory_id', sub.id)
             .limit(6)
           console.log('[SignatureSeries] prods:', prods, 'error:', prodsError)
@@ -644,7 +647,7 @@ function SignatureSeriesSection() {
                           color: "#000000"
                         }}
                       >
-                        {'₹'}{product.price.toLocaleString('en-IN')}
+                        {'₹'}{getStartingProductPrice(product, userType).toLocaleString('en-IN')}
                       </p>
                     )}
                     
@@ -689,6 +692,7 @@ function SignatureSeriesSection() {
 
 /* --- Real Candy Section --- */
 function RealCandySection() {
+  const { userType } = useWholesaler()
   const [subcategory, setSubcategory] = useState(null)
   const [products, setProducts] = useState([])
   const [loading, setLoading] = useState(true)
@@ -708,7 +712,7 @@ function RealCandySection() {
         if (sub?.id) {
           const { data: prods } = await supabase
             .from('products')
-            .select('id, name, price, images, category, subcategory_id')
+            .select('id, name, price, wholesale_price, dealer_price, variants, has_variants, images, category, subcategory_id')
             .eq('subcategory_id', sub.id)
             .limit(6)
           setProducts(prods || [])
@@ -812,7 +816,7 @@ function RealCandySection() {
                           color: "#000000"
                         }}
                       >
-                        {'₹'}{product.price.toLocaleString('en-IN')}
+                        {'₹'}{getStartingProductPrice(product, userType).toLocaleString('en-IN')}
                       </p>
                     )}
                     
