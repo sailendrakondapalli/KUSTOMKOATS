@@ -22,7 +22,7 @@ router.get('/',
 
       let query = supabase
         .from('products')
-        .select('id, name, description, price, category, stock, images, custom_id, status', { count: 'exact' })
+        .select('*', { count: 'exact' })
         .eq('status', 'Active')
         .range(offset, offset + limit - 1)
         .order('created_at', { ascending: false });
@@ -72,7 +72,7 @@ router.get('/:id',
 
       const { data, error } = await supabase
         .from('products')
-        .select('id, name, description, price, category, stock, images, custom_id, technical_details')
+        .select('*')
         .eq('id', id)
         .eq('status', 'Active')
         .single();

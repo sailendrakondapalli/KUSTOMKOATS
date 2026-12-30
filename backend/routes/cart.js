@@ -15,7 +15,7 @@ router.get('/',
 
       const { data, error } = await supabase
         .from('cart')
-        .select('id, product_id, quantity, products(id, name, price, images, custom_id)')
+        .select('id, product_id, quantity, products(*)')
         .eq('user_id', userId);
 
       if (error) throw error;
