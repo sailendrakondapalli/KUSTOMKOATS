@@ -327,7 +327,12 @@ export default function App() {
             } />
           </Routes>
 
-          <Toaster position="top-center" toastOptions={toastOptions} />
+          {/* Keep notifications below the fixed/sticky storefront navbar. */}
+          <Toaster
+            position="top-center"
+            containerStyle={{ top: 88 }}
+            toastOptions={toastOptions}
+          />
         </BrowserRouter>
       </HelmetProvider>
     </LanguageProvider>

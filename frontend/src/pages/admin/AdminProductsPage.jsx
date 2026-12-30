@@ -1946,6 +1946,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                   discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }]}
                   onChange={(key, val) => setField(key, val)}
                 />
+                )}
 
                 {/* Rest of the form fields */}
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>

@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react"
+﻿import { useState, useRef, useEffect } from "react"
 import { Link, useNavigate, useLocation } from "react-router-dom"
 import { createPortal } from "react-dom"
 import { Search, ShoppingCart, Heart, User, Settings, Store, Package } from "lucide-react"
@@ -139,7 +139,7 @@ export default function Navbar() {
   }
 
   const navStyle = {
-    position: isHomePage ? "fixed" : "sticky",
+    position: "fixed",
     top: 0,
     left: 0,
     right: 0,
