@@ -47,9 +47,8 @@ const emptyProduct = () => ({
     sale_price: '' // This is the main price for the base quantity
   },
   
-  // Discount Rules (max 2)
+  // Discount Rule (single quantity-based rule)
   discount_rules: [
-    { quantity_ml: '', discount_percent: '' },
     { quantity_ml: '', discount_percent: '' }
   ],
   
@@ -775,10 +774,10 @@ function DiscountRulesSection({ discountRules, onChange }) {
   return (
     <div style={{ marginTop: 20, padding: '20px', background: '#FFF9E6', border: '1px solid #FDE68A', borderRadius: 12 }}>
       <div style={{ fontSize: '0.9375rem', fontWeight: 700, color: '#000', fontFamily: "'Inter', sans-serif", marginBottom: 4 }}>
-        💰 Discount Rules (Optional)
+        💰 Discount Rule (Optional)
       </div>
       <p style={{ fontSize: '0.8125rem', color: '#92400E', marginBottom: 8, fontFamily: "'Inter', sans-serif" }}>
-        Set quantity-based discounts that multiply for larger variants.
+        Set one quantity-based discount that multiplies for larger variants.
       </p>
       <div style={{ padding: '10px 12px', background: '#FEF3C7', borderRadius: 6, marginBottom: 16 }}>
         <p style={{ fontSize: '0.75rem', color: '#92400E', fontFamily: "'Inter', sans-serif", margin: 0, lineHeight: 1.5 }}>
@@ -791,8 +790,8 @@ function DiscountRulesSection({ discountRules, onChange }) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {discountRules.map((rule, idx) => (
-          <div key={idx} style={{ 
+        {discountRules.slice(0, 1).map((rule) => (
+          <div key="primary-discount-rule" style={{ 
             display: 'grid', 
             gridTemplateColumns: '1fr 1fr', 
             gap: 12,
@@ -802,12 +801,12 @@ function DiscountRulesSection({ discountRules, onChange }) {
             border: '1px solid #E5E7EB'
           }}>
             <div>
-              <label style={S.label}>Up to Quantity (ML) #{idx + 1}</label>
+              <label style={S.label}>Up to Quantity (ML)</label>
               <input
                 type="number"
                 style={S.input}
                 value={rule.quantity_ml || ''}
-                onChange={e => updateRule(idx, 'quantity_ml', e.target.value)}
+                onChange={e => updateRule(0, 'quantity_ml', e.target.value)}
                 placeholder="e.g., 500"
                 min="0"
               />
@@ -822,7 +821,7 @@ function DiscountRulesSection({ discountRules, onChange }) {
                 type="number"
                 style={S.input}
                 value={rule.discount_percent || ''}
-                onChange={e => updateRule(idx, 'discount_percent', e.target.value)}
+                onChange={e => updateRule(0, 'discount_percent', e.target.value)}
                 placeholder="e.g., 2"
                 min="0"
                 max="50"
@@ -836,18 +835,18 @@ function DiscountRulesSection({ discountRules, onChange }) {
         ))}
       </div>
 
-      {discountRules.some(r => r.quantity_ml && r.discount_percent) && (
+      {discountRules.slice(0, 1).some(r => r.quantity_ml && r.discount_percent) && (
         <div style={{ marginTop: 12, padding: 12, background: '#E0F2FE', border: '1px solid #BAE6FD', borderRadius: 8 }}>
           <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#0369A1', marginBottom: 6 }}>
-            📋 Active Discount Rules (Cumulative):
+            📋 Active Discount Rule (Cumulative):
           </div>
-          {discountRules.filter(r => r.quantity_ml && r.discount_percent).map((rule, idx) => (
+          {discountRules.slice(0, 1).filter(r => r.quantity_ml && r.discount_percent).map((rule) => (
             <div key={idx} style={{ fontSize: '0.75rem', color: '#0369A1', marginTop: 4 }}>
               • Every {rule.quantity_ml}ml unit: {rule.discount_percent}% discount
             </div>
           ))}
           <div style={{ fontSize: '0.6875rem', color: '#0369A1', marginTop: 8, fontStyle: 'italic' }}>
-            Discounts multiply for larger quantities (max 50% total)
+            The discount multiplies for larger quantities (max 50% total)
           </div>
         </div>
       )}
@@ -895,7 +894,7 @@ function VariantsGeneratorSection({ variantInput, variants, basePrice, discountR
     let totalDiscountPercent = 0
     
     // Sort rules by quantity threshold (ascending) to apply them in order
-    const sortedRules = [...discountRules]
+    const sortedRules = discountRules.slice(0, 1)
       .filter(r => r.quantity_ml && r.discount_percent)
       .sort((a, b) => parseFloat(a.quantity_ml) - parseFloat(b.quantity_ml))
     
@@ -968,7 +967,7 @@ function VariantsGeneratorSection({ variantInput, variants, basePrice, discountR
         📦 Product Variants
       </div>
       <p style={{ fontSize: '0.8125rem', color: '#166534', marginBottom: 16, fontFamily: "'Inter', sans-serif" }}>
-        Add different sizes/quantities for this product. Prices will be calculated automatically based on base price and discount rules.
+        Add different sizes/quantities for this product. Prices will be calculated automatically based on base price and the discount rule.
       </p>
 
       {!showInput ? (
@@ -1578,7 +1577,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
           base_price: form.base_price,
           
           // NEW: Store discount rules
-          discount_rules: form.discount_rules || [],
+          discount_rules: (form.discount_rules || []).slice(0, 1),
           
           // NEW: Store calculated variants
           variants: form.variants || [],
@@ -1862,9 +1861,9 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                   onChange={(key, val) => setField(key, val)}
                 />
 
-                {/* NEW: Discount Rules Section */}
+                {/* NEW: Discount Rule Section */}
                 <DiscountRulesSection
-                  discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }, { quantity_ml: '', discount_percent: '' }]}
+                  discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }]}
                   onChange={(key, val) => setField(key, val)}
                 />
 
@@ -1873,7 +1872,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
                   variantInput={form.variant_input || ''}
                   variants={form.variants || []}
                   basePrice={form.base_price || { original_price: '', wholesale_price: '', dealer_price: '', sale_price: '' }}
-                  discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }, { quantity_ml: '', discount_percent: '' }]}
+                  discountRules={form.discount_rules || [{ quantity_ml: '', discount_percent: '' }]}
                   onChange={(key, val) => setField(key, val)}
                 />
 
