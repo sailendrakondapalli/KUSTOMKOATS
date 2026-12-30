@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react"
 import { Link, useNavigate, useLocation } from "react-router-dom"
 import { createPortal } from "react-dom"
-import { Search, ShoppingCart, Heart, User, Settings, Store } from "lucide-react"
+import { Search, ShoppingCart, Heart, User, Settings, Store, Package } from "lucide-react"
 import { useAuthStore } from "../store/authStore"
 import { useAdminStore } from "../store/adminStore"
 import { useCartStore } from "../store/cartStore"
@@ -14,14 +14,17 @@ export default function Navbar() {
   const [suggestions, setSuggestions] = useState([])
   const [scrolled, setScrolled] = useState(false)
   const [activeDropdown, setActiveDropdown] = useState(null)
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const { user } = useAuthStore()
   const { products, loadProducts } = useAdminStore()
-  const { itemCount } = useCartStore()
+  const itemCount = useCartStore((state) => state.items.reduce((sum, item) => sum + item.quantity, 0))
   const { items: wishlistItems } = useWishlistStore()
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const userRef = useRef(null)
+  const userButtonRef = useRef(null)
+  const userDropdownRef = useRef(null)
   const searchRef = useRef(null)
   const isOnAdminPanel = pathname.startsWith("/admin")
   const isHomePage = pathname === "/"
@@ -87,15 +90,19 @@ export default function Navbar() {
 
   useEffect(() => {
     const handler = (e) => {
-      if (userRef.current && !userRef.current.contains(e.target)) {
-        // Handle user menu if needed
+      if (userDropdownOpen && 
+          userDropdownRef.current && 
+          userButtonRef.current &&
+          !userDropdownRef.current.contains(e.target) && 
+          !userButtonRef.current.contains(e.target)) {
+        setUserDropdownOpen(false)
       }
       if (searchRef.current && !searchRef.current.contains(e.target)) setSuggestions([])
     }
     document.addEventListener("mousedown", handler)
     document.addEventListener("touchstart", handler)
     return () => { document.removeEventListener("mousedown", handler); document.removeEventListener("touchstart", handler) }
-  }, [])
+  }, [userDropdownOpen])
 
   const handleSearchChange = (e) => {
     const q = e.target.value
@@ -459,9 +466,80 @@ export default function Navbar() {
                     )}
                   </div>
                 </Link>
-                <Link to={user ? "/profile" : "/login"} className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center hover:text-[#CA2A31] transition-colors duration-300 flex-shrink-0" title={user ? "Profile" : "Login"} style={{ color: textColor }}>
-                  <User size={16} className="sm:w-5 sm:h-5" />
-                </Link>
+                
+                {/* User Profile with Dropdown */}
+                <div className="relative">
+                  <button 
+                    ref={userButtonRef}
+                    className="w-8 h-8 sm:w-10 sm:h-10 flex items-center justify-center hover:text-[#CA2A31] transition-colors duration-300 flex-shrink-0" 
+                    title={user ? "Profile" : "Login"} 
+                    style={{ color: textColor }}
+                    onClick={() => {
+                      if (!user) {
+                        navigate('/login')
+                      } else {
+                        setUserDropdownOpen(!userDropdownOpen)
+                      }
+                    }}
+                  >
+                    <User size={16} className="sm:w-5 sm:h-5" />
+                  </button>
+                  
+                  {/* Dropdown Menu */}
+                  {user && userDropdownOpen && (
+                    <div 
+                      ref={userDropdownRef}
+                      className="absolute top-full right-0 mt-2 py-2 w-48 bg-white rounded-lg shadow-lg border border-gray-200 z-50"
+                      style={{ fontFamily: "'Inter', sans-serif" }}
+                    >
+                      <div className="px-4 py-2 border-b border-gray-100">
+                        <p className="text-sm font-semibold text-gray-800 truncate">{user?.user_metadata?.full_name || user?.user_metadata?.name || 'User'}</p>
+                        <p className="text-xs text-gray-500 truncate">{user?.email}</p>
+                      </div>
+                      <Link 
+                        to="/orders" 
+                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                        onClick={() => setUserDropdownOpen(false)}
+                      >
+                        <Package size={16} />
+                        My Orders
+                      </Link>
+                      <Link 
+                        to="/profile" 
+                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                        onClick={() => setUserDropdownOpen(false)}
+                      >
+                        <User size={16} />
+                        My Profile
+                      </Link>
+                      <Link 
+                        to="/wishlist" 
+                        className="flex items-center gap-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
+                        onClick={() => setUserDropdownOpen(false)}
+                      >
+                        <Heart size={16} />
+                        Wishlist
+                      </Link>
+                      <div className="border-t border-gray-100 mt-1 pt-1">
+                        <button 
+                          onClick={() => {
+                            useAuthStore.getState().signOut()
+                            setUserDropdownOpen(false)
+                            navigate('/')
+                          }}
+                          className="flex items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors w-full text-left"
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                            <polyline points="16 17 21 12 16 7" />
+                            <line x1="21" y1="12" x2="9" y2="12" />
+                          </svg>
+                          Sign Out
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </>
             )}
             {isAdmin && (
