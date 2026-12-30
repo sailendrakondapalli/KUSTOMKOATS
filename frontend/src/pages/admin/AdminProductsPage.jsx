@@ -1769,7 +1769,7 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
   }
 
   return (
-    <div style={S.overlay} onClick={e => e.target === e.currentTarget && onClose()}>
+    <div style={S.overlay}>
       <div style={S.modal}>
         {/* Header */}
         <div style={S.header}>
