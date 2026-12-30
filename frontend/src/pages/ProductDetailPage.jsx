@@ -650,37 +650,6 @@ export default function ProductDetailPage() {
                 </div>
                 )}
                 
-                {/* Quantity Selector - shown when variant is selected */}
-                {selectedVariant && (
-                  <div className="mt-4 pt-4" style={{ borderTop: '1px solid #E0E0E0' }}>
-                    <p className="text-xs font-bold uppercase tracking-wider mb-2"
-                      style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
-                      Quantity
-                    </p>
-                    <div className="flex items-center gap-3">
-                      <button
-                        onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                        className="w-10 h-10 rounded-lg border-2 border-gray-300 flex items-center justify-center hover:border-[#CA2A31] transition-colors"
-                        style={{ color: '#000000', fontFamily: "'Inter', sans-serif", fontWeight: 'bold', fontSize: '18px' }}>
-                        −
-                      </button>
-                      <input
-                        type="number"
-                        value={quantity}
-                        onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
-                        min="1"
-                        className="w-20 h-10 text-center border-2 border-gray-300 rounded-lg font-bold"
-                        style={{ fontFamily: "'Inter', sans-serif", fontSize: '16px' }}
-                      />
-                      <button
-                        onClick={() => setQuantity(quantity + 1)}
-                        className="w-10 h-10 rounded-lg border-2 border-gray-300 flex items-center justify-center hover:border-[#CA2A31] transition-colors"
-                        style={{ color: '#000000', fontFamily: "'Inter', sans-serif", fontWeight: 'bold', fontSize: '18px' }}>
-                        +
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
 
@@ -709,8 +678,8 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {/* Quantity Selector for NON-variant products */}
-            {(!product.has_variants || !product.variants || product.variants.length === 0) && (
+            {/* Single quantity selector, kept above the Buy Now button */}
+            {(
               <div className="rounded-xl p-4 mb-6" style={{ background: '#F8F8F8', border: '1px solid #E5E5E5' }}>
                 <p className="text-xs font-bold uppercase tracking-wider mb-3"
                   style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
