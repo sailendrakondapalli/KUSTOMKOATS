@@ -42,7 +42,7 @@ export default function OrderSuccessPage() {
   }
   
   return (
-    <div className="max-w-2xl mx-auto px-4 py-12">
+    <div className="max-w-2xl mx-auto px-4 py-12" style={{ paddingTop: '120px' }}>
       <motion.div
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
