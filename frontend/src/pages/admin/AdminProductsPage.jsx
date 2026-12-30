@@ -20,6 +20,19 @@ import toast from 'react-hot-toast'
 // ─────────────────────────────────────────────
 const CATEGORIES_DEFAULT = ['Xtreme Kolorz', 'Xtreme Wrap', 'Accessories', 'Wholesale']
 
+const SUBCATEGORY_CODE_BY_NAME = {
+  PRISMX: 'PX',
+  MONOX: 'MX',
+  METALX: 'ML',
+  SHIFTX: 'SX',
+  OEMX: 'OX',
+}
+
+const getCanonicalSubcategoryCode = (name) => {
+  const key = String(name || '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  return SUBCATEGORY_CODE_BY_NAME[key] || ''
+}
+
 const emptyProduct = () => ({
   name: '', description: '',
   category: 'Xtreme Kolorz', subcategory_id: '', subcategory: '',
@@ -1356,8 +1369,11 @@ function ProductFormModal({ initialData, categories, onClose, onSaved }) {
         // Find the subcategory
         const subcategory = allSubcategories.find(s => s.id === subcategoryId)
         if (subcategory) {
-          // Use subcategory_code if exists, otherwise generate from name
-          codePrefix = subcategory.subcategory_code || generateCodeFromName(subcategory.name)
+          // Prefer the canonical business code for these subcategories. This also
+          // keeps new SKUs correct while an older API/cache still returns a legacy code.
+          codePrefix = getCanonicalSubcategoryCode(subcategory.name)
+            || subcategory.subcategory_code
+            || generateCodeFromName(subcategory.name)
         }
       } else if (categoryName) {
         // No subcategory selected, use category code
