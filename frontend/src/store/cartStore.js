@@ -20,16 +20,17 @@ export const useCartStore = create((set, get) => ({
     try {
       const response = await api.cart.get();
       const serverItems = response.data || []
-      // The cart table stores product/quantity only. Keep a selected variant
-      // from the optimistic item so its wholesale/dealer price is not lost
-      // when the server response is loaded.
-      const localItems = get().items
+      // The backend cart currently stores product/quantity only. Restore the
+      // selected variant and its resolved price from the persisted local
+      // snapshot so a full page refresh does not fall back to sale price.
+      const localItems = getLocal()
       const items = serverItems.map(item => {
         const localItem = localItems.find(local => local.product_id === item.product_id && local.selectedVariant)
         return localItem?.selectedVariant
           ? { ...item, selectedVariant: localItem.selectedVariant, products: item.products || localItem.products }
           : { ...item, products: item.products || localItem?.products }
       })
+      saveLocal(items)
       set({ items, loading: false })
     } catch (e) {
       console.warn("Cart load failed, using localStorage:", e.message)
@@ -78,8 +79,11 @@ export const useCartStore = create((set, get) => ({
       newItems = [...items, cartItem]
     }
     set({ items: newItems })
+    // Keep variant/quantity pricing available while the backend cart is
+    // reloaded after authentication or a page refresh.
+    saveLocal(newItems)
 
-    if (!userId) { saveLocal(newItems); return }
+    if (!userId) return
 
     // Sync to backend
     try {
@@ -88,8 +92,7 @@ export const useCartStore = create((set, get) => ({
       await get().loadCart(userId)
     } catch (e) {
       console.warn("Cart sync failed (product may be mock data):", e.message)
-      // Keep local state, save to localStorage as backup
-      saveLocal(newItems)
+      // Keep the persisted local snapshot as a backup.
     }
   },
 
@@ -100,8 +103,9 @@ export const useCartStore = create((set, get) => ({
       ? items.filter(i => i.id !== cartItemId && i.product_id !== cartItemId)
       : items.map(i => (i.id === cartItemId || i.product_id === cartItemId) ? { ...i, quantity } : i)
     set({ items: updated })
+    saveLocal(updated)
 
-    if (!userId) { saveLocal(updated); return }
+    if (!userId) return
 
     // Sync to backend (only if real DB id, not local_xxx)
     if (String(cartItemId).startsWith('local_')) { saveLocal(updated); return }
@@ -109,7 +113,6 @@ export const useCartStore = create((set, get) => ({
       await api.cart.update(cartItemId, quantity);
     } catch (e) {
       console.warn("Cart update failed:", e.message)
-      saveLocal(updated)
     }
   },
 
@@ -117,14 +120,14 @@ export const useCartStore = create((set, get) => ({
     // Optimistic remove immediately
     const updated = get().items.filter(i => i.id !== cartItemId && i.product_id !== cartItemId)
     set({ items: updated })
+    saveLocal(updated)
 
-    if (!userId) { saveLocal(updated); return }
+    if (!userId) return
     if (String(cartItemId).startsWith('local_')) { saveLocal(updated); return }
     try {
       await api.cart.remove(cartItemId);
     } catch (e) {
       console.warn("Cart remove failed:", e.message)
-      saveLocal(updated)
     }
   },
 
