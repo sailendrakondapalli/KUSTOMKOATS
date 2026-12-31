@@ -20,6 +20,51 @@ import {
 
 const SECTION_ICONS = [BookOpen, Mic2, Building2, Wrench, CarFront, Lightbulb, ArrowUpRight]
 
+function ArticleCards({ entries }) {
+  const ignoreKeys = new Set(['id', 'gallery', 'image', 'cover_image', 'featured_image'])
+  return <div className="mt-7 grid gap-5 md:grid-cols-2">
+    {entries.map((entry, index) => {
+      const images = [entry.image, entry.cover_image, entry.featured_image, ...(Array.isArray(entry.gallery) ? entry.gallery : [])].filter(Boolean)
+      const heading = entry.title || entry.headline || entry.business_name || entry.name || `Entry ${index + 1}`
+      const body = entry.body || entry.story || entry.description || entry.summary || entry.instructions || ''
+      return <article key={entry.id || index} className="overflow-hidden border border-white/15 bg-white/[0.045]">
+        {images[0] && <img src={images[0]} alt={heading} className="h-56 w-full object-cover" />}
+        <div className="p-6">
+          <h4 className="text-2xl font-bold uppercase text-white" style={{ fontFamily: "'Rajdhani', sans-serif", color: '#FFFFFF' }}>{heading}</h4>
+          {(entry.role || entry.guest || entry.owner || entry.author || entry.format || entry.category || entry.date || entry.location) && <p className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-[#E35A60]">{[entry.role, entry.guest, entry.owner, entry.author, entry.format, entry.category, entry.date, entry.location].filter(Boolean).join(' · ')}</p>}
+          {entry.subtitle && <p className="mt-2 font-semibold text-white/85">{entry.subtitle}</p>}
+          {body && <p className="mt-4 whitespace-pre-wrap text-sm leading-7 text-white/80">{body}</p>}
+          {entry.materials && <p className="mt-4 whitespace-pre-wrap text-xs leading-6 text-white/65"><strong>Tools / Materials:</strong> {entry.materials}</p>}
+          {entry.key_takeaways && <div className="mt-4"><p className="text-xs font-bold uppercase tracking-wider text-[#E35A60]">Key takeaways</p><ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-white/80">{String(entry.key_takeaways).split('\n').filter(Boolean).map((takeaway, i) => <li key={i}>{takeaway}</li>)}</ul></div>}
+          {entry.website && <a className="mt-4 inline-block text-xs font-bold uppercase text-[#E35A60] underline" href={entry.website} target="_blank" rel="noreferrer">Visit website</a>}
+          {entry.url && <a className="mt-4 inline-block text-xs font-bold uppercase text-[#E35A60] underline" href={entry.url} target="_blank" rel="noreferrer">Watch / Listen</a>}
+          {images.length > 1 && <div className="mt-4 grid grid-cols-3 gap-2">{images.slice(1).map((src, i) => <img key={`${src}-${i}`} src={src} alt={`${heading} gallery ${i + 1}`} className="h-20 w-full object-cover" />)}</div>}
+          {Object.entries(entry).filter(([key, value]) => !ignoreKeys.has(key) && !['title', 'headline', 'business_name', 'name', 'role', 'guest', 'owner', 'author', 'format', 'category', 'date', 'location', 'subtitle', 'body', 'story', 'description', 'summary', 'instructions', 'materials', 'key_takeaways', 'website', 'url'].includes(key) && typeof value === 'string' && value).map(([key, value]) => <p key={key} className="mt-2 text-sm text-white/75">{value}</p>)}
+        </div>
+      </article>
+    })}
+  </div>
+}
+
+function SectionContent({ section }) {
+  if (section.id === 'how-tos' && section.guide) {
+    const guide = section.guide
+    return <div className="mt-6">
+      {guide.title && <h4 className="text-2xl font-bold uppercase" style={{ fontFamily: "'Rajdhani', sans-serif" }}>{guide.title}</h4>}
+      {guide.introduction && <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-white/80">{guide.introduction}</p>}
+      {guide.what_youll_need && <div className="mt-5 border-l-2 border-[#CA2A31] pl-4"><h5 className="text-xs font-bold uppercase tracking-wider text-[#E35A60]">What You’ll Need</h5><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-white/80">{guide.what_youll_need}</p></div>}
+      {guide.steps?.length > 0 && <ol className="mt-6 space-y-5">{guide.steps.map((step, index) => <li key={step.id || index} className="border-t border-white/15 pt-5"><h5 className="font-bold uppercase text-white">Step {index + 1}: {step.title || ''}</h5><p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-white/80">{step.instructions || ''}</p>{step.image && <img src={step.image} alt={step.title || `Step ${index + 1}`} className="mt-4 max-h-96 w-full object-cover" />}{step.video && <a href={step.video} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs font-bold uppercase text-[#E35A60] underline">Watch step video</a>}</li>)}</ol>}
+    </div>
+  }
+  const key = section.id === 'the-workshop' ? 'projects' : 'items'
+  const entries = Array.isArray(section[key]) ? section[key] : []
+  return <>
+    {section.content && <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-white/80 sm:text-base">{section.content}</div>}
+    {entries.length > 0 && <ArticleCards entries={entries} />}
+    {!section.content && entries.length === 0 && <p className="mt-5 text-sm text-white/65">Content for this section will appear here once it has been added in the admin.</p>}
+  </>
+}
+
 export default function KustomKultorPage() {
   const [page, setPage] = useState(() => createDefaultKustomKulturePage())
   const [activeSectionId, setActiveSectionId] = useState(null)
@@ -189,9 +234,7 @@ export default function KustomKultorPage() {
                   <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em] text-[#E35A60]">Section {String(activeIndex + 1).padStart(2, '0')}</p>
                   <h3 className="text-3xl font-black uppercase leading-tight text-white sm:text-4xl" style={{ fontFamily: "'Rajdhani', sans-serif" }}>{activeSection.title}</h3>
                   {activeSection.description && <p className="mt-4 max-w-2xl text-sm font-semibold leading-7 text-white/85 sm:text-base">{activeSection.description}</p>}
-                  <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-white/80 sm:text-base">
-                    {activeSection.content || <p className="text-white/65">Content for this section will appear here once it has been added in the admin.</p>}
-                  </div>
+                  <SectionContent section={activeSection} />
                   <div className="mt-8 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Kustom Kulture <ArrowUpRight size={13} aria-hidden="true" /></div>
                 </div>
               </section>

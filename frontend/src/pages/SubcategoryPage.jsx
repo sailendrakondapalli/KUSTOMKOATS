@@ -81,16 +81,14 @@ function DefaultHeroBanner({ subcategory, categorySlug }) {
 
 function ProductCard({ product, onAddToCart, onToggleWishlist, inWishlist }) {
   return (
-    <Link to={`/products/${product.id}`} style={{ textDecoration: 'none', display: 'block' }} className="group">
-      <div>
+    <Link to={`/products/${product.id}`} style={{ textDecoration: 'none', display: 'block', width: '100%', minWidth: 0, overflow: 'hidden' }} className="group">
+      <div style={{ width: '100%', minWidth: 0, overflow: 'hidden' }}>
         {/* Product Image */}
-        <div style={{ position: 'relative', aspectRatio: '1', overflow: 'hidden', borderRadius: '0.5rem', marginBottom: '1rem' }}>
+        <div style={{ position: 'relative', width: '100%', aspectRatio: '1 / 1', overflow: 'hidden', borderRadius: '0.5rem', marginBottom: '1rem', background: '#F8F8F8' }}>
           <img 
             src={product.images?.[0] || '/categories/image.png'}
             alt={product.name}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'transform 0.5s' }}
-            onMouseEnter={e => e.currentTarget.style.transform = 'scale(1.1)'}
-            onMouseLeave={e => e.currentTarget.style.transform = 'scale(1)'}
+            style={{ display: 'block', width: '100%', height: '100%', maxWidth: '100%', objectFit: 'contain', objectPosition: 'center', userSelect: 'none' }}
             loading="lazy"
             onError={(e) => {
               e.target.src = '/categories/image.png'
@@ -106,7 +104,14 @@ function ProductCard({ product, onAddToCart, onToggleWishlist, inWishlist }) {
             fontWeight: 700,
             color: "#000000",
             lineHeight: "1.4",
-            marginBottom: '0.5rem',
+            margin: '0 0 0.5rem',
+            minWidth: 0,
+            maxWidth: '100%',
+            overflow: 'hidden',
+            overflowWrap: 'anywhere',
+            display: '-webkit-box',
+            WebkitBoxOrient: 'vertical',
+            WebkitLineClamp: 2,
             transition: 'color 0.3s'
           }}
           onMouseEnter={e => e.currentTarget.style.color = '#CA2A31'}
@@ -142,7 +147,7 @@ function ProductCard({ product, onAddToCart, onToggleWishlist, inWishlist }) {
           </p>
         )}
         
-        {/* Know More Link */}
+        {/* Shop Link */}
         <div
           style={{ 
             display: 'inline-flex',
@@ -157,7 +162,7 @@ function ProductCard({ product, onAddToCart, onToggleWishlist, inWishlist }) {
           onMouseEnter={e => e.currentTarget.style.gap = '0.75rem'}
           onMouseLeave={e => e.currentTarget.style.gap = '0.5rem'}
         >
-          Know More
+          Shop now
           <ArrowRight size={14} />
         </div>
       </div>

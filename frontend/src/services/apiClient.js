@@ -309,7 +309,7 @@ export const contentAPI = {
   deleteFAQ: (id) => apiCall(`/content/faqs/${id}`, { method: 'DELETE' }),
   
   // Footer Links
-  getFooterLinks: () => apiCall('/content/footer-links'),
+  getFooterLinks: () => apiCall('/content/footer-links', { cache: 'no-store' }),
   createFooterLink: (data) => apiCall('/content/footer-links', { method: 'POST', body: JSON.stringify(data) }),
   updateFooterLink: (id, data) => apiCall(`/content/footer-links/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteFooterLink: (id) => apiCall(`/content/footer-links/${id}`, { method: 'DELETE' }),
@@ -329,7 +329,7 @@ export const contentAPI = {
   deleteCategory: (name) => apiCall(`/content/categories/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   
   // Settings
-  getSetting: (key) => apiCall(`/content/settings/${key}`),
+  getSetting: (key) => apiCall(`/content/settings/${key}`, { cache: 'no-store' }),
   updateSetting: (key, value) => apiCall(`/content/settings/${key}`, { method: 'PUT', body: JSON.stringify({ value }) }),
 };
 

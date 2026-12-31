@@ -12,7 +12,7 @@ const STATUS_CONFIG = {
 }
 
 const TYPE_LABELS = {
-  dealer:      'Dealer',
+  dealer:      'Workshops',
   distributor: 'Distributor',
   wholesaler:  'Wholesaler',
 }
@@ -140,7 +140,7 @@ export default function AdminWholesalePage() {
             Wholesale Applications
           </h1>
           <p style={{ fontSize: '0.8125rem', color: '#888888', fontFamily: "'Inter', sans-serif", marginTop: 2 }}>
-            Manage dealer, distributor, and wholesaler applications.
+            Manage workshops, distributor, and wholesaler applications.
           </p>
         </div>
 

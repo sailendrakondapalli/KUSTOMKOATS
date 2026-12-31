@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Mail, Phone, MapPin, Globe } from 'lucide-react'
-import { CONTACT_INFO } from '../config/contact'
+import { cacheFooterContent, FOOTER_CONTENT_DEFAULTS, getCachedFooterContent } from '../config/footerContent'
 import api from '../services/apiClient'
+import { getSetting } from '../services/settingsService'
 
 const FACEBOOK_COMMUNITY_URL = 'https://www.facebook.com/share/g/1FG2dbZosN/'
 
@@ -15,15 +16,26 @@ const FALLBACK_PRODUCT_CATEGORIES = [
 ]
 const FALLBACK_QUICK_LINKS = [
   { url: "/contact", label: "Contact Us" },
-  { url: "/faq", label: "FAQ's" },
-  { url: "/shipping-policy", label: "Shipping Policy" },
+  { url: "/faq", label: "FAQs" },
   { url: "/shop/wholesale", label: "Wholesale" },
-  { url: "/military-discount", label: "Military & First Responder Discounts" },
-  { url: "/kk-rewards", label: "KK Point Rewards" },
-  { url: "/kulture/university", label: "KK University" },
-  { url: "/privacy-choices", label: "Your Privacy Choices" },
-  { url: "/order-protection", label: "Order Protection" }
+  { url: "/shipping-policy", label: "Shipping Policy" },
+  { url: "/privacy-choices", label: "Your Privacy Choices" }
 ]
+const QUICK_LINK_LABELS = new Map([
+  ["contactus", "Contact Us"],
+  ["faqs", "FAQs"],
+  ["wholesale", "Wholesale"],
+  ["shippingpolicy", "Shipping Policy"],
+  ["yourprivacychoices", "Your Privacy Choices"]
+])
+
+function normalizeQuickLinkLabel(label) {
+  return String(label || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+}
 
 function isExternalUrl(url) {
   return /^https?:\/\//i.test(url)
@@ -39,26 +51,72 @@ function FacebookIcon({ size = 16 }) {
 }
 
 export default function Footer() {
+  const { pathname } = useLocation()
   const [productCategories, setProductCategories] = useState(FALLBACK_PRODUCT_CATEGORIES)
   const [quickLinks, setQuickLinks] = useState(FALLBACK_QUICK_LINKS)
+  const [footerContent, setFooterContent] = useState(() => getCachedFooterContent() || FOOTER_CONTENT_DEFAULTS)
 
   useEffect(() => {
+    let active = true
     const loadFooterLinks = async () => {
       try {
         const response = await api.content.getFooterLinks()
-        const data = response.data
-        if (data && data.length > 0) {
-          const categories = data.filter(l => l.section === 'product_categories')
-          const quick = data.filter(l => l.section === 'quick_links')
-          if (categories.length > 0) setProductCategories(categories)
-          if (quick.length > 0) setQuickLinks(quick)
-        }
+        const data = Array.isArray(response.data) ? response.data : []
+        if (!active) return
+        setProductCategories(data.filter(l => l.section === 'product_categories'))
+        const syncedQuickLinks = data
+          .filter(l => l.section === 'quick_links' && l.is_active !== false)
+          .map(l => {
+            const labelKey = normalizeQuickLinkLabel(l.label)
+            const canonicalLabel = QUICK_LINK_LABELS.get(labelKey)
+            return canonicalLabel ? { ...l, label: canonicalLabel } : null
+          })
+          .filter(Boolean)
+        setQuickLinks(syncedQuickLinks.length ? syncedQuickLinks : FALLBACK_QUICK_LINKS)
       } catch (err) {
         console.error('Failed to load footer links, using fallback:', err)
       }
     }
+    const refreshFooterLinks = () => {
+      if (!document.hidden) loadFooterLinks()
+    }
+
     loadFooterLinks()
-  }, [])
+    window.addEventListener('focus', refreshFooterLinks)
+    document.addEventListener('visibilitychange', refreshFooterLinks)
+    return () => {
+      active = false
+      window.removeEventListener('focus', refreshFooterLinks)
+      document.removeEventListener('visibilitychange', refreshFooterLinks)
+    }
+  }, [pathname])
+
+  useEffect(() => {
+    let active = true
+    const loadFooterContent = async () => {
+      const entries = await Promise.all(
+        Object.keys(FOOTER_CONTENT_DEFAULTS).map(async key => [key, await getSetting(key)])
+      )
+      if (!active) return
+      const saved = Object.fromEntries(entries)
+      const updatedContent = Object.fromEntries(
+        Object.entries(FOOTER_CONTENT_DEFAULTS).map(([key, fallback]) => [key, saved[key] ?? fallback])
+      )
+      setFooterContent(updatedContent)
+      cacheFooterContent(updatedContent)
+    }
+    const refreshFooterContent = () => {
+      if (!document.hidden) loadFooterContent()
+    }
+    loadFooterContent()
+    window.addEventListener('footer-content-updated', refreshFooterContent)
+    window.addEventListener('focus', refreshFooterContent)
+    return () => {
+      active = false
+      window.removeEventListener('footer-content-updated', refreshFooterContent)
+      window.removeEventListener('focus', refreshFooterContent)
+    }
+  }, [pathname])
 
   return (
     <footer style={{ background: "#FFFFFF", borderTop: "1px solid rgba(0, 0, 0, 0.1)" }} className="mt-20">
@@ -92,13 +150,13 @@ export default function Footer() {
           {/* Brand */}
           <div className="col-span-1 md:col-span-2">
             <h3 className="text-2xl font-bold mb-2" style={{ fontFamily: "'Rajdhani', 'Inter', sans-serif", color: "#000000" }}>
-              KUSTOM KOATS
+              {footerContent.footer_brand_name}
             </h3>
             <p className="text-sm font-medium mb-4 tracking-wider uppercase" style={{ color: "#666666", fontFamily: "'Inter', sans-serif" }}>
-              {CONTACT_INFO.company.tagline}
+              {footerContent.footer_tagline}
             </p>
             <p className="text-sm leading-relaxed mb-6" style={{ color: "#333333", fontFamily: "'Inter', sans-serif" }}>
-              Premium automotive grade pearls, vinyl wraps, and accessories for professional custom finishes. Specializing in Xtreme Kolorz pearls, Xtreme Wrap vinyl films, and professional automotive accessories.
+              {footerContent.footer_description}
             </p>
             
             {/* Contact Information */}
@@ -106,27 +164,27 @@ export default function Footer() {
               <div className="flex items-start gap-3">
                 <MapPin size={15} style={{ color: "#CA2A31", marginTop: "2px" }} className="flex-shrink-0" /> 
                 <div>
-                  <p>{CONTACT_INFO.company.fullAddress}</p>
+                  <p style={{ whiteSpace: 'pre-line' }}>{footerContent.company_address}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
                 <Phone size={15} style={{ color: "#CA2A31" }} /> 
-                {CONTACT_INFO.phone}
+                {footerContent.company_phone}
               </div>
               <div className="flex items-center gap-3">
                 <Mail size={15} style={{ color: "#CA2A31" }} /> 
-                {CONTACT_INFO.email.info}
+                {footerContent.company_email}
               </div>
               <div className="flex items-center gap-3">
                 <Globe size={15} style={{ color: "#CA2A31" }} /> 
-                {CONTACT_INFO.website}
+                <a href={footerContent.footer_website_url} target="_blank" rel="noopener noreferrer" className="footer-link">{footerContent.footer_website}</a>
               </div>
             </div>
           </div>
 
           {/* Product Categories */}
           <div>
-            <h4 className="text-sm font-bold mb-4 tracking-wider uppercase" style={{ color: "#000000", fontFamily: "'Inter', sans-serif" }}>Product Categories</h4>
+            <h4 className="text-sm font-bold mb-4 tracking-wider uppercase" style={{ color: "#000000", fontFamily: "'Inter', sans-serif" }}>{footerContent.footer_product_categories_heading}</h4>
             <ul className="space-y-3">
               {productCategories.map((item, idx) => (
                 <li key={item.id || idx}>
@@ -148,7 +206,7 @@ export default function Footer() {
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-sm font-bold mb-4 tracking-wider uppercase" style={{ color: "#000000", fontFamily: "'Inter', sans-serif" }}>Quick Links</h4>
+            <h4 className="text-sm font-bold mb-4 tracking-wider uppercase" style={{ color: "#000000", fontFamily: "'Inter', sans-serif" }}>{footerContent.footer_quick_links_heading}</h4>
             <ul className="space-y-3">
               {quickLinks.map((item, idx) => (
                 <li key={item.id || idx}>
@@ -171,26 +229,26 @@ export default function Footer() {
           {/* Join Kustom Kulture */}
           <div>
             <h4 className="text-sm font-bold mb-4 tracking-wider uppercase" style={{ color: "#000000", fontFamily: "'Inter', sans-serif" }}>
-              Join Kustom Kulture
+              {footerContent.footer_community_heading}
             </h4>
             <p className="text-sm font-medium mb-3" style={{ color: "#000000", fontFamily: "'Inter', sans-serif" }}>
-              Where customization has no limits.
+              {footerContent.footer_community_tagline}
             </p>
             <p className="text-sm leading-relaxed mb-4" style={{ color: "#333333", fontFamily: "'Inter', sans-serif" }}>
-              Join the Kustom Kulture community and connect with people who love making their rides truly their own. Discover custom builds, share your projects, get inspiration, exchange tips and tricks, know more about your and be part of a community built around the passion for customization.
+              {footerContent.footer_community_description}
             </p>
             <p className="text-sm font-semibold mb-5" style={{ color: "#000000", fontFamily: "'Inter', sans-serif" }}>
-              Your ride. Your style. Your Kulture.
+              {footerContent.footer_community_motto}
             </p>
             <a
-              href={FACEBOOK_COMMUNITY_URL}
+              href={footerContent.footer_community_url || FACEBOOK_COMMUNITY_URL}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-lg font-bold text-sm uppercase tracking-wide transition-all duration-300 hover:scale-105"
               style={{ background: "#CA2A31", color: "#FFFFFF", fontFamily: "'Inter', sans-serif" }}
             >
               <FacebookIcon size={16} />
-              Join Kustom Kulture — It's Free
+              {footerContent.footer_community_button_text}
             </a>
           </div>
         </div>
@@ -200,7 +258,7 @@ export default function Footer() {
         {/* Payment Methods */}
         <div className="flex flex-col items-center gap-4 mb-8">
           <p className="text-xs font-semibold tracking-wider uppercase" style={{ color: "#999999", fontFamily: "'Inter', sans-serif" }}>
-            WE ACCEPT
+            {footerContent.footer_payment_label}
           </p>
           <div className="flex items-center gap-3 flex-wrap justify-center">
             {/* Visa */}
@@ -221,22 +279,6 @@ export default function Footer() {
                 <path d="M16 4.5C17.3 5.6 18.1 7.2 18.1 9C18.1 10.8 17.3 12.4 16 13.5C14.7 12.4 13.9 10.8 13.9 9C13.9 7.2 14.7 5.6 16 4.5Z" fill="#FF5F00"/>
               </svg>
             </div>
-            {/* American Express */}
-            <div className="h-8 px-3 flex items-center justify-center rounded border transition-transform duration-300 hover:scale-110 cursor-pointer" style={{ background: "#FFFFFF", borderColor: "#E5E5E5" }}>
-              <svg width="32" height="20" viewBox="0 0 32 20" fill="none">
-                <rect width="32" height="20" rx="2" fill="#006FCF"/>
-                <path d="M8 8H10L11 10L12 8H14V14H12V10L11 12L10 10V14H8V8Z" fill="white"/>
-                <path d="M18 8H22V10H20V11H22V13H20V14H22V16H18V8Z" fill="white"/>
-                <path d="M15 10V8H17V10H15ZM15 12V14H17V16H15V14H17V12H15Z" fill="white"/>
-              </svg>
-            </div>
-            {/* PayPal */}
-            <div className="h-8 px-3 flex items-center justify-center rounded border transition-transform duration-300 hover:scale-110 cursor-pointer" style={{ background: "#FFFFFF", borderColor: "#E5E5E5" }}>
-              <svg width="32" height="20" viewBox="0 0 32 20" fill="none">
-                <path d="M11.5 4H15.5C17.5 4 19 5.5 19 7.5C19 9.5 17.5 11 15.5 11H13.5L12.5 16H10L11.5 4Z" fill="#003087"/>
-                <path d="M13.5 11H15.5C17.5 11 19 12.5 19 14.5C19 16.5 17.5 18 15.5 18H13.5L12.5 16H10L11.5 11H13.5Z" fill="#009CDE"/>
-              </svg>
-            </div>
             {/* RuPay */}
             <div className="h-8 px-3 flex items-center justify-center rounded border transition-transform duration-300 hover:scale-110 cursor-pointer" style={{ background: "#FFFFFF", borderColor: "#E5E5E5" }}>
               <svg width="40" height="20" viewBox="0 0 40 20" fill="none">
@@ -245,9 +287,19 @@ export default function Footer() {
                 <path d="M19 10C19 7 21 5 24 5C27 5 29 7 29 10C29 13 27 15 24 15C21 15 19 13 19 10Z" fill="#097939"/>
               </svg>
             </div>
-            {/* UPI */}
-            <div className="h-8 px-3 flex items-center justify-center rounded border text-xs font-bold transition-transform duration-300 hover:scale-110 cursor-pointer" style={{ background: "#FFFFFF", borderColor: "#E5E5E5", color: "#097939" }}>
-              UPI
+            {/* PhonePe */}
+            <div role="img" aria-label="PhonePe" className="h-8 px-2 flex items-center gap-1.5 rounded border transition-transform duration-300 hover:scale-110 cursor-pointer" style={{ background: "#FFFFFF", borderColor: "#E5E5E5" }}>
+              <span className="flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold" style={{ background: "#5F259F", color: "#FFFFFF" }}>P</span>
+              <span className="text-xs font-bold" style={{ color: "#5F259F" }}>PhonePe</span>
+            </div>
+            {/* Google Pay */}
+            <div role="img" aria-label="Google Pay" className="h-8 px-2 flex items-center gap-1 rounded border transition-transform duration-300 hover:scale-110 cursor-pointer" style={{ background: "#FFFFFF", borderColor: "#E5E5E5" }}>
+              <span className="text-base font-bold" style={{ color: "#4285F4" }}>G</span>
+              <span className="text-xs font-semibold" style={{ color: "#444444" }}>Google Pay</span>
+            </div>
+            {/* BHIM */}
+            <div role="img" aria-label="BHIM" className="h-8 px-3 flex items-center justify-center rounded border transition-transform duration-300 hover:scale-110 cursor-pointer" style={{ background: "#FFFFFF", borderColor: "#E5E5E5" }}>
+              <span className="text-xs font-extrabold" style={{ color: "#006A71" }}>BHIM</span>
             </div>
           </div>
         </div>
@@ -256,11 +308,11 @@ export default function Footer() {
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs"
           style={{ color: "#666666", fontFamily: "'Inter', sans-serif" }}>
-          <span>© {new Date().getFullYear()} {CONTACT_INFO.company.parent}. All rights reserved.</span>
+          <span>{footerContent.footer_copyright_text.replace('{year}', String(new Date().getFullYear()))}</span>
           <div className="flex gap-6">
-            <Link to="/privacy-policy" className="footer-link">Privacy Policy</Link>
-            <Link to="/shipping-policy" className="footer-link">Shipping</Link>
-            <Link to="/refund-policy" className="footer-link">Returns</Link>
+            <Link to={footerContent.footer_privacy_url} className="footer-link">{footerContent.footer_privacy_label}</Link>
+            <Link to={footerContent.footer_shipping_url} className="footer-link">{footerContent.footer_shipping_label}</Link>
+            <Link to={footerContent.footer_returns_url} className="footer-link">{footerContent.footer_returns_label}</Link>
           </div>
         </div>
       </div>

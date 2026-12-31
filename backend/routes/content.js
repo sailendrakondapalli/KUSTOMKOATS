@@ -61,6 +61,7 @@ router.put('/kustom-kulture-page',
   async (req, res) => {
     try {
       const sections = req.body.sections.map((section, index) => ({
+        ...section,
         id: String(section.id || `section-${index + 1}`).trim().slice(0, 80),
         number: String(index + 1).padStart(2, '0'),
         title: String(section.title).trim().slice(0, 80),
@@ -640,8 +641,7 @@ router.put('/settings/:key',
 
       const { data, error } = await supabase
         .from('site_settings')
-        .update({ value })
-        .eq('key', key)
+        .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' })
         .select()
         .single();
 
@@ -650,7 +650,7 @@ router.put('/settings/:key',
       res.json({ 
         success: true, 
         data,
-        message: 'Setting updated successfully' 
+        message: 'Setting saved successfully' 
       });
     } catch (error) {
       console.error('Error updating setting:', error);

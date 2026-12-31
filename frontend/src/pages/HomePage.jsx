@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Link } from "react-router-dom"
 import { motion } from "framer-motion"
 import { Helmet } from "react-helmet-async"
@@ -539,8 +539,9 @@ function SignatureSeriesSection() {
         const { data: sub, error: subError } = await supabase
           .from('subcategories')
           .select('id, name, slug, image_url, description')
-          .eq('slug', 'kustom-sigunatures')
-          .single()
+          .eq('name', 'Kustom Sigunatures Series')
+          .maybeSingle()
+        if (subError) throw subError
         console.log('[SignatureSeries] sub:', sub, 'error:', subError)
         setSubcategory(sub)
 
@@ -551,17 +552,15 @@ function SignatureSeriesSection() {
             .select('id, name, price, wholesale_price, dealer_price, variants, has_variants, images, category, subcategory_id')
             .eq('subcategory_id', sub.id)
             .limit(6)
+          if (prodsError) throw prodsError
           console.log('[SignatureSeries] prods:', prods, 'error:', prodsError)
           setProducts(prods || [])
         } else {
-          // fallback: latest products
-          const data = await fetchProducts({ limit: 6 })
-          setProducts(data)
+          setProducts([])
         }
       } catch (error) {
         console.error('Failed to load signature series:', error)
-        const data = await fetchProducts({ limit: 6 })
-        setProducts(data)
+        setProducts([])
       } finally {
         setLoading(false)
       }
@@ -577,7 +576,7 @@ function SignatureSeriesSection() {
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-5xl font-bold mb-2 tracking-wider uppercase"
               style={{ fontFamily: "'Bebas Neue', sans-serif", color: "#000000", letterSpacing: "3px" }}>
-              KUSTOM SIGNATURE SERIES
+              {subcategory?.name || 'KUSTOM SIGNATURE SERIES'}
             </h2>
             {subcategory?.description && (
               <p className="text-sm md:text-base mt-3" style={{ color: "#666666", fontFamily: "'Inter', sans-serif", maxWidth: 600, margin: '12px auto 0' }}>
@@ -659,7 +658,7 @@ function SignatureSeriesSection() {
                         color: "#CA2A31"
                       }}
                     >
-                      Know More
+                      Shop now
                       <ArrowRight size={14} />
                     </div>
                   </Link>
@@ -677,7 +676,7 @@ function SignatureSeriesSection() {
           {/* View All Button */}
           <div className="text-center mt-16">
             <Link
-              to="/category/xtreme-kolorz/kustom-sigunatures"
+              to="/category/xtreme-kolorz/kustom-sigunatures-series"
               className="inline-flex items-center gap-2 px-8 py-4 rounded-lg font-bold transition-all duration-300 hover:scale-105"
               style={{ background: "#000000", color: "#FFFFFF", fontFamily: "'Inter', sans-serif" }}
             >
@@ -705,25 +704,24 @@ function RealCandySection() {
           .from('subcategories')
           .select('id, name, slug, image_url, description')
           .eq('slug', 'real-candy')
-          .single()
+          .maybeSingle()
         setSubcategory(sub)
 
         // Fetch products in this subcategory
         if (sub?.id) {
-          const { data: prods } = await supabase
+          const { data: prods, error: prodsError } = await supabase
             .from('products')
             .select('id, name, price, wholesale_price, dealer_price, variants, has_variants, images, category, subcategory_id')
             .eq('subcategory_id', sub.id)
             .limit(6)
+          if (prodsError) throw prodsError
           setProducts(prods || [])
         } else {
-          const data = await fetchProducts({ limit: 6, category: 'Xtreme Kolorz' })
-          setProducts(data)
+          setProducts([])
         }
       } catch (error) {
         console.error('Failed to load candy products:', error)
-        const data = await fetchProducts({ limit: 6, category: 'Xtreme Kolorz' })
-        setProducts(data)
+        setProducts([])
       } finally {
         setLoading(false)
       }
@@ -821,7 +819,7 @@ function RealCandySection() {
                         color: "#CA2A31"
                       }}
                     >
-                      Know More
+                      Shop now
                       <ArrowRight size={14} />
                     </div>
                   </Link>

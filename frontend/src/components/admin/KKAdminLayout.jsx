@@ -29,7 +29,7 @@ const NAV_ITEMS = [
   { path: '/admin/kustom-kulture', label: 'Kustom Kulture Page', icon: BookOpen },
   { path: '/admin/page-content', label: 'Page Content', icon: BookOpen },
   { path: '/admin/faqs',       label: 'FAQs',        icon: HelpCircle },
-  { path: '/admin/footer-links', label: 'Footer Links', icon: Link2 },
+  { path: '/admin/footer-links', label: 'Footer Content', icon: Link2 },
   { path: '/admin/pos',        label: 'Point of Sale', icon: CreditCard },
   { path: '/admin/erp',        label: 'ERP System',  icon: Receipt },
   { path: '/admin/settings',   label: 'Settings',    icon: Settings },
@@ -49,12 +49,26 @@ export default function KKAdminLayout({ children }) {
     return () => window.removeEventListener('resize', handleResize)
   }, [])
 
+  useEffect(() => {
+    const root = document.documentElement
+    const body = document.body
+    const previousRootOverflow = root.style.overflow
+    const previousBodyOverflow = body.style.overflow
+    root.style.overflow = 'hidden'
+    body.style.overflow = 'hidden'
+    window.scrollTo(0, 0)
+    return () => {
+      root.style.overflow = previousRootOverflow
+      body.style.overflow = previousBodyOverflow
+    }
+  }, [])
+
   const currentLabel = NAV_ITEMS.find(n =>
     n.exact ? pathname === n.path : pathname === n.path || pathname.startsWith(n.path + '/')
   )?.label || 'Admin'
 
   return (
-    <div style={{ display: 'flex', height: '100vh', overflow: 'hidden', background: '#F5F5F5' }}>
+    <div style={{ position: 'fixed', inset: 0, display: 'flex', width: '100%', height: '100vh', minHeight: '100dvh', overflow: 'hidden', background: '#F5F5F5' }}>
       {/* Sidebar */}
       {sidebarOpen && (
         <aside style={{
@@ -162,7 +176,7 @@ export default function KKAdminLayout({ children }) {
         </header>
 
         {/* Page content */}
-        <main style={{ flex: 1, overflowY: 'auto', padding: '24px', background: '#F5F5F5' }}>
+        <main style={{ flex: 1, minWidth: 0, minHeight: 0, overflowY: 'auto', overscrollBehavior: 'contain', padding: '24px', background: '#F5F5F5' }}>
           {children}
         </main>
       </div>

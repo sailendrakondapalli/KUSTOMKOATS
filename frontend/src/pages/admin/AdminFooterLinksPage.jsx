@@ -3,12 +3,35 @@ import { Helmet } from 'react-helmet-async'
 import { Plus, Edit2, Trash2, Save, X, Eye, EyeOff, ChevronUp, ChevronDown } from 'lucide-react'
 import { supabase } from '../../lib/supabase'
 import KKAdminLayout from '../../components/admin/KKAdminLayout'
+import FooterContentEditor from '../../components/admin/FooterContentEditor'
 import toast from 'react-hot-toast'
 
 const SECTIONS = [
   { key: 'product_categories', label: 'Product Categories' },
   { key: 'quick_links', label: 'Quick Links' },
 ]
+const QUICK_LINK_LABELS = new Map([
+  ['contactus', 'Contact Us'],
+  ['faqs', 'FAQs'],
+  ['wholesale', 'Wholesale'],
+  ['shippingpolicy', 'Shipping Policy'],
+  ['yourprivacychoices', 'Your Privacy Choices'],
+])
+const REMOVED_QUICK_LINK_LABELS = new Set([
+  'militaryandfirstresponderdiscounts',
+  'militaryfirstresponderdiscounts',
+  'kkpointrewards',
+  'kkuniversity',
+  'orderprotection',
+])
+
+function normalizeQuickLinkLabel(label) {
+  return String(label || '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+}
 
 const emptyForm = (section) => ({
   section,
@@ -37,7 +60,23 @@ export default function AdminFooterLinksPage() {
         .order('sort_order', { ascending: true })
 
       if (error) throw error
-      setLinks(data || [])
+      const rows = data || []
+      const legacyQuickLinks = rows.filter(link =>
+        link.section === 'quick_links' && REMOVED_QUICK_LINK_LABELS.has(normalizeQuickLinkLabel(link.label))
+      )
+      if (legacyQuickLinks.length) {
+        const { error: cleanupError } = await supabase
+          .from('footer_links')
+          .delete()
+          .in('id', legacyQuickLinks.map(link => link.id))
+        if (cleanupError) {
+          console.error('Failed to remove retired quick links:', cleanupError)
+          toast.error('Some retired Quick Links could not be removed')
+        }
+      }
+      setLinks(rows.filter(link =>
+        link.section !== 'quick_links' || !REMOVED_QUICK_LINK_LABELS.has(normalizeQuickLinkLabel(link.label))
+      ))
     } catch (err) {
       toast.error('Failed to load footer links')
       console.error(err)
@@ -54,12 +93,18 @@ export default function AdminFooterLinksPage() {
     e.preventDefault()
     if (!form.label.trim()) return toast.error('Label is required')
     if (!form.url.trim()) return toast.error('URL is required')
+    const quickLinkLabel = form.section === 'quick_links'
+      ? QUICK_LINK_LABELS.get(normalizeQuickLinkLabel(form.label))
+      : null
+    if (form.section === 'quick_links' && !quickLinkLabel) {
+      return toast.error('Quick Links are limited to the five approved entries')
+    }
 
     setSaving(true)
     try {
       const payload = {
         section: form.section,
-        label: form.label.trim(),
+        label: quickLinkLabel || form.label.trim(),
         url: form.url.trim(),
         sort_order: parseInt(form.sort_order) || 0,
         is_active: form.is_active
@@ -142,13 +187,13 @@ export default function AdminFooterLinksPage() {
 
   return (
     <>
-      <Helmet><title>Footer Links | Admin | Kustom Koats</title></Helmet>
+      <Helmet><title>Footer Content | Admin | Kustom Koats</title></Helmet>
       <KKAdminLayout>
         {/* Header */}
         <div style={{ marginBottom: 20 }}>
-          <h1 style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.5rem', fontWeight: 700, color: '#000000', margin: 0 }}>Footer Links</h1>
+          <h1 style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.5rem', fontWeight: 700, color: '#000000', margin: 0 }}>Footer Content</h1>
           <p style={{ fontSize: '0.8125rem', color: '#888888', fontFamily: "'Inter', sans-serif", marginTop: 2 }}>
-            Manage the "Product Categories" and "Quick Links" columns shown in the site footer
+            Edit the text and contact details shown in the site footer, and manage its links
           </p>
         </div>
 
@@ -158,6 +203,7 @@ export default function AdminFooterLinksPage() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            <FooterContentEditor />
             {SECTIONS.map(({ key, label }) => {
               const items = links.filter(l => l.section === key)
               return (

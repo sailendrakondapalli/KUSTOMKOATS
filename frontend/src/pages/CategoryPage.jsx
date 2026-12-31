@@ -241,7 +241,7 @@ export default function CategoryPage() {
                         transition: 'gap 0.3s ease'
                       }}
                       className="subcategory-link-text">
-                        Know More <ArrowRight size={14} />
+                        Shop now <ArrowRight size={14} />
                       </div>
                     </div>
                   </div>

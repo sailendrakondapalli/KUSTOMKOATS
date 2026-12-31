@@ -775,7 +775,7 @@ function BasePricingSection({ basePrice, onChange }) {
         </div>
 
         <div>
-          <label style={S.label}>Dealer Price (₹)</label>
+          <label style={S.label}>Workshop Price (₹)</label>
           <input
             type="number"
             style={S.input}
@@ -786,7 +786,7 @@ function BasePricingSection({ basePrice, onChange }) {
             step="0.01"
           />
           <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
-            For dealers
+            For workshops
           </div>
         </div>
 
@@ -1117,7 +1117,7 @@ function VariantsGeneratorSection({ variantInput, variants, basePrice, discountR
                     <span>W: ₹{variant.wholesale_price.toLocaleString('en-IN')}</span>
                   )}
                   {variant.dealer_price && (
-                    <span>D: ₹{variant.dealer_price.toLocaleString('en-IN')}</span>
+                    <span>WS: ₹{variant.dealer_price.toLocaleString('en-IN')}</span>
                   )}
                 </div>
               </div>
@@ -1287,7 +1287,7 @@ function VariantsEditor({ variants, hasVariants, onChange }) {
 
                     <div>
                       <label style={S.label}>
-                        Dealer Price (₹)
+                        Workshop Price (₹)
                       </label>
                       <input
                         type="number"
@@ -1299,7 +1299,7 @@ function VariantsEditor({ variants, hasVariants, onChange }) {
                         step="0.01"
                       />
                       <div style={{ fontSize: '0.6875rem', color: '#999', marginTop: 4 }}>
-                        For dealers
+                        For workshops
                       </div>
                     </div>
                   </div>

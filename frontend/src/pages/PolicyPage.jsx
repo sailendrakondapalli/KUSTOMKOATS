@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import api from '../services/apiClient'
+import { supabase } from '../lib/supabase'
 
 const VALID_SLUGS = [
   'shipping-policy', 'refund-policy', 'privacy-policy',
@@ -26,8 +27,20 @@ export default function PolicyPage() {
       setLoading(true)
       setNotFound(false)
       try {
-        const response = await api.content.getPolicyPage(slug)
-        const data = response.data
+        // Page Content admin saves these rows to site_pages_content. Read that
+        // source first, then fall back to legacy policy content for older pages.
+        const { data: sitePage, error: sitePageError } = await supabase
+          .from('site_pages_content')
+          .select('page_key, hero_title, hero_subtitle, sections')
+          .eq('page_key', slug)
+          .maybeSingle()
+        if (sitePageError) console.warn('Could not read admin page-content row; using legacy policy content:', sitePageError)
+
+        let data = sitePage
+        if (!data) {
+          const response = await api.content.getPolicyPage(slug)
+          data = response.data
+        }
         if (!data || !data.hero_title) {
           setNotFound(true)
         } else {

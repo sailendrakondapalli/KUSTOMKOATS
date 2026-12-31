@@ -88,7 +88,7 @@ export default function ApplicationPage() {
               Thank you for your interest in partnering with Kustom Koats. We've received your application and it has been sent to our admin team for review.
             </p>
             <p className="text-sm mb-8" style={{ color: "#999999", fontFamily: "'Inter', sans-serif" }}>
-              Our team will review your application and contact you via email within 2-3 business days. Once approved, the correct dealer or wholesaler pricing tier will be enabled for the account using this email address.
+              Our team will review your application and contact you via email within 2-3 business days. Once approved, the correct workshop or wholesaler pricing tier will be enabled for the account using this email address.
             </p>
             <Link
               to="/wholesale"
@@ -107,7 +107,7 @@ export default function ApplicationPage() {
     <>
       <Helmet>
         <title>Apply Now - Kustom Koats</title>
-        <meta name="description" content="Submit your partnership application for dealer or wholesaler access" />
+        <meta name="description" content="Submit your partnership application for workshops or wholesaler access" />
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
@@ -134,7 +134,7 @@ export default function ApplicationPage() {
               WHOLESALE APPLICATION
             </h1>
             <p className="text-lg max-w-2xl" style={{ color: "#CCCCCC", fontFamily: "'Inter', sans-serif" }}>
-              Join our network of dealers and wholesalers
+              Join our network of workshops and wholesalers
             </p>
           </div>
         </section>
@@ -152,7 +152,7 @@ export default function ApplicationPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {[
                     { value: 'wholesaler', label: 'Wholesaler', desc: 'Bulk purchasing for resale' },
-                    { value: 'dealer', label: 'Dealer', desc: 'Authorized dealer partnership' }
+                    { value: 'dealer', label: 'Workshops', desc: 'Authorized workshop partnership' }
                   ].map(type => (
                     <label key={type.value} className="cursor-pointer">
                       <input
@@ -377,7 +377,7 @@ export default function ApplicationPage() {
                 <p className="text-sm" style={{ color: "#92400E", fontFamily: "'Inter', sans-serif", lineHeight: "1.6" }}>
                   <strong>Note:</strong> After submission, your application will be sent to our admin team for review. 
                   You will receive an email notification once your application has been approved or if we need additional information. 
-                  Upon approval, the correct dealer or wholesaler pricing tier will be enabled for the account using this email address.
+                  Upon approval, the correct workshop or wholesaler pricing tier will be enabled for the account using this email address.
                 </p>
               </div>
             </form>

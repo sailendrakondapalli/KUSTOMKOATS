@@ -493,7 +493,7 @@ export default function ProductDetailPage() {
                   style={{ color: '#000000', fontFamily: "'Inter', sans-serif" }}>
                   Product Description
                 </h3>
-                <p className="text-gray-700 text-base leading-relaxed" style={{ fontFamily: "'Inter', sans-serif" }}>
+                <p className="text-gray-700 text-base leading-relaxed" style={{ fontFamily: "'Inter', sans-serif", whiteSpace: 'pre-line' }}>
                   {product.description}
                 </p>
               </div>
