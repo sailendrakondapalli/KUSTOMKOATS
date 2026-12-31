@@ -1,10 +1,38 @@
 import { useState, useEffect } from 'react'
 import { useAuthStore } from '../store/authStore'
-import { supabase } from '../lib/supabase'
+import { wholesaleAPI } from '../services/apiClient'
+
+const WHOLESALE_TYPES = new Set(['dealer', 'wholesaler', 'distributor'])
+const ACCESS_CACHE_TTL_MS = 30_000
+const accessCache = new Map()
+
+function getCachedAccess(user) {
+  const email = String(user.email).trim().toLowerCase()
+  const cacheKey = `${user.id}:${email}`
+  const cached = accessCache.get(cacheKey)
+
+  if (cached?.promise) return cached.promise
+  if (cached && cached.expiresAt > Date.now()) return Promise.resolve(cached.membership)
+
+  const promise = wholesaleAPI.getMyAccess()
+    .then((response) => {
+      const membership = response?.data || null
+      accessCache.set(cacheKey, { membership, expiresAt: Date.now() + ACCESS_CACHE_TTL_MS })
+      return membership
+    })
+    .catch((error) => {
+      accessCache.delete(cacheKey)
+      throw error
+    })
+
+  accessCache.set(cacheKey, { promise })
+  return promise
+}
 
 /**
- * Hook to check if current user is an approved wholesaler/dealer
- * @returns {Object} - { isWholesaler: boolean, userType: 'regular'|'dealer'|'wholesaler'|'distributor', loading: boolean }
+ * Check the signed-in user's approved dealer/wholesaler access through the
+ * authenticated backend. Regular users cannot SELECT wholesale_applications
+ * directly because the table is protected by RLS.
  */
 export function useWholesaler() {
   const { user } = useAuthStore()
@@ -13,51 +41,43 @@ export function useWholesaler() {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    async function checkWholesalerStatus() {
-      if (!user?.email) {
-        setIsWholesaler(false)
-        setUserType('regular')
-        setLoading(false)
-        return
-      }
+    let cancelled = false
 
-      setLoading(true)
-      
-      try {
-        const { data, error } = await supabase
-          .from('wholesale_applications')
-          .select('status, application_type')
-          .eq('email', user.email)
-          .eq('status', 'approved')
-          .limit(1)
-
-        if (error) {
-          console.error('Error checking wholesale status:', error)
-          setIsWholesaler(false)
-          setUserType('regular')
-          setLoading(false)
-          return
-        }
-
-        if (data && data.length > 0) {
-          const applicationType = String(data[0].application_type || 'dealer').trim().toLowerCase()
-          setIsWholesaler(true)
-          setUserType(applicationType) // 'dealer', 'wholesaler', or 'distributor'
-        } else {
-          setIsWholesaler(false)
-          setUserType('regular')
-        }
-      } catch (err) {
-        console.error('Error in checkWholesalerStatus:', err)
-        setIsWholesaler(false)
-        setUserType('regular')
-      }
-
-      setLoading(false)
+    const setRegularAccess = () => {
+      if (cancelled) return
+      setIsWholesaler(false)
+      setUserType('regular')
     }
 
-    checkWholesalerStatus()
-  }, [user])
+    if (!user?.id || !user?.email) {
+      setRegularAccess()
+      setLoading(false)
+      return () => {
+        cancelled = true
+      }
+    }
+
+    setLoading(true)
+    getCachedAccess(user)
+      .then((membership) => {
+        if (cancelled) return
+        const type = String(membership?.user_type || '').trim().toLowerCase()
+        const approved = membership?.approved === true && WHOLESALE_TYPES.has(type)
+        setIsWholesaler(approved)
+        setUserType(approved ? type : 'regular')
+      })
+      .catch((error) => {
+        console.error('Error checking dealer/wholesaler access:', error)
+        setRegularAccess()
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [user?.id, user?.email])
 
   return { isWholesaler, userType, loading }
 }

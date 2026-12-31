@@ -9,6 +9,89 @@ import {
 } from '../src/services/emailServiceEnhanced.js';
 
 const router = express.Router();
+const APPLICATION_TYPES = new Set(['dealer', 'wholesaler']);
+const SUPPORTED_ACCESS_TYPES = new Set([...APPLICATION_TYPES, 'distributor']);
+
+const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
+const normalizeApplicationType = (type) => String(type || '').trim().toLowerCase();
+const escapeLikePattern = (value) => value.replace(/[\\%_]/g, '\\$&');
+
+async function findLatestApprovedApplication(email) {
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) return null;
+
+  const { data, error } = await supabase
+    .from('wholesale_applications')
+    .select('id, application_type, updated_at, created_at')
+    .ilike('email', escapeLikePattern(normalizedEmail))
+    .eq('status', 'approved')
+    .order('updated_at', { ascending: false })
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) return null;
+
+  const applicationType = normalizeApplicationType(data.application_type);
+  return SUPPORTED_ACCESS_TYPES.has(applicationType)
+    ? { ...data, application_type: applicationType }
+    : null;
+}
+
+// Keep the general account role in sync; the application row carries the
+// finer dealer/wholesaler pricing tier used by the storefront.
+async function syncWholesaleRole(email, hasApprovedApplication, authUser = null) {
+  const normalizedEmail = normalizeEmail(email);
+  if (!normalizedEmail) return;
+
+  let userQuery = supabase.from('users').select('id, role');
+  userQuery = authUser?.id
+    ? userQuery.eq('id', authUser.id)
+    : userQuery.ilike('email', escapeLikePattern(normalizedEmail));
+
+  const { data: user, error: userError } = await userQuery.maybeSingle();
+  if (userError) throw userError;
+
+  if (!user && authUser?.id && hasApprovedApplication) {
+    const { error: insertError } = await supabase.from('users').insert({
+      id: authUser.id,
+      email: normalizedEmail,
+      role: 'wholesaler',
+      name: authUser.user_metadata?.full_name || authUser.user_metadata?.name || null,
+    });
+    if (insertError) {
+      if (insertError.code !== '23505') throw insertError;
+      const { data: concurrentUser, error: concurrentUserError } = await supabase
+        .from('users')
+        .select('id, role')
+        .eq('id', authUser.id)
+        .maybeSingle();
+      if (concurrentUserError) throw concurrentUserError;
+      if (!concurrentUser) throw insertError;
+      if (concurrentUser.role !== 'admin' && concurrentUser.role !== 'wholesaler') {
+        const { error: concurrentUpdateError } = await supabase
+          .from('users')
+          .update({ role: 'wholesaler', updated_at: new Date().toISOString() })
+          .eq('id', authUser.id);
+        if (concurrentUpdateError) throw concurrentUpdateError;
+      }
+    }
+    return;
+  }
+
+  if (!user || user.role === 'admin') return;
+
+  const nextRole = hasApprovedApplication ? 'wholesaler' : 'customer';
+  if (user.role === nextRole) return;
+
+  const { error: updateError } = await supabase
+    .from('users')
+    .update({ role: nextRole, updated_at: new Date().toISOString() })
+    .eq('id', user.id);
+
+  if (updateError) throw updateError;
+}
 
 // Submit wholesale application
 router.post('/apply',
@@ -16,7 +99,8 @@ router.post('/apply',
   body('full_name').isString().notEmpty().trim(),
   body('email').isEmail().normalizeEmail(),
   body('phone_number').isString().notEmpty(),
-  body('application_type').isString().notEmpty(),
+  body('application_type').isIn([...APPLICATION_TYPES]),
+  body('gstin').optional({ checkFalsy: true }).isString().trim().isLength({ max: 15 }),
   body('city').optional().isString(),
   body('state').optional().isString(),
   body('pincode').optional().isString(),
@@ -24,7 +108,20 @@ router.post('/apply',
   handleValidationErrors,
   async (req, res) => {
     try {
-      const applicationData = req.body;
+      const bodyData = req.body;
+      const applicationData = {
+        full_name: bodyData.full_name.trim(),
+        email: normalizeEmail(bodyData.email),
+        // The database schema uses `phone`; the form/API field is `phone_number`.
+        phone: bodyData.phone_number.trim(),
+        business_name: bodyData.business_name?.trim() || null,
+        application_type: normalizeApplicationType(bodyData.application_type),
+        gstin: bodyData.gstin?.trim().toUpperCase() || null,
+        city: bodyData.city?.trim() || null,
+        state: bodyData.state?.trim() || null,
+        pincode: bodyData.pincode?.trim() || null,
+        message: bodyData.message?.trim() || null,
+      };
 
       const { data, error } = await supabase
         .from('wholesale_applications')
@@ -64,6 +161,36 @@ router.post('/apply',
       res.status(500).json({ 
         error: 'Failed to submit application', 
         message: error.message 
+      });
+    }
+  }
+);
+
+// Return only the signed-in user's approved tier. This also synchronizes users
+// created after the application was approved.
+router.get('/me',
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const email = normalizeEmail(req.user?.email);
+      const application = email ? await findLatestApprovedApplication(email) : null;
+
+      if (email) {
+        await syncWholesaleRole(email, Boolean(application), req.user);
+      }
+
+      res.json({
+        success: true,
+        data: {
+          approved: Boolean(application),
+          user_type: application?.application_type || null,
+        },
+      });
+    } catch (error) {
+      console.error('Error fetching current wholesale access:', error);
+      res.status(500).json({
+        error: 'Failed to fetch wholesale access',
+        message: error.message,
       });
     }
   }
@@ -144,7 +271,7 @@ router.patch('/applications/:id',
         .from('wholesale_applications')
         .update({ 
           status,
-          notes,
+          admin_notes: notes === undefined ? application.admin_notes : (notes.trim() || null),
           updated_at: new Date().toISOString()
         })
         .eq('id', id)
@@ -153,43 +280,20 @@ router.patch('/applications/:id',
 
       if (error) throw error;
 
-      // If approved, grant wholesale access to user if email matches a registered user
-      if (status === 'approved') {
-        // Find user by email
-        const { data: userData, error: userError } = await supabase
-          .from('users')
-          .select('id, email')
-          .eq('email', application.email)
-          .maybeSingle();
-
-        if (!userError && userData) {
-          // Update user role to wholesaler
-          const { error: roleError } = await supabase
-            .from('users')
-            .update({ 
-              role: 'wholesaler',
-              updated_at: new Date().toISOString()
-            })
-            .eq('id', userData.id);
-
-          if (roleError) {
-            console.error('Error updating user role:', roleError);
-          } else {
-            console.log(`✅ Granted wholesale access to user: ${userData.email}`);
-          }
-        } else {
-          console.log(`⚠️  No user found with email: ${application.email}. User needs to register first.`);
-        }
-      }
+      // Reconcile access after every status change. Keep users.role generic;
+      // /wholesale/me returns the approved application's exact pricing tier.
+      const approvedApplication = await findLatestApprovedApplication(application.email);
+      await syncWholesaleRole(application.email, Boolean(approvedApplication));
 
       // Send status update emails (non-blocking)
       if (status === 'approved') {
         const { sendWholesaleApprovalEmail } = await import('../src/services/emailServiceEnhanced.js');
         sendWholesaleApprovalEmail({
           businessName: application.business_name,
-          contactPerson: application.contact_person,
+          contactPerson: application.full_name,
           email: application.email,
           applicationId: id,
+          applicationType: application.application_type,
           wholesaleDiscount: null, // Add if you have this in your data
           loginUrl: process.env.FRONTEND_URL + '/login',
         }).catch(err => console.error('Approval email error:', err.message));
@@ -197,9 +301,10 @@ router.patch('/applications/:id',
         const { sendWholesaleRejectionEmail } = await import('../src/services/emailServiceEnhanced.js');
         sendWholesaleRejectionEmail({
           businessName: application.business_name,
-          contactPerson: application.contact_person,
+          contactPerson: application.full_name,
           email: application.email,
           applicationId: id,
+          applicationType: application.application_type,
           reason: notes || null,
         }).catch(err => console.error('Rejection email error:', err.message));
       }

@@ -65,9 +65,8 @@ const OurStoryPage = lazy(() => import('../pages/about/OurStoryPage'))
 const OurPhilosophyPage = lazy(() => import('../pages/about/OurPhilosophyPage'))
 const WhyKustomKoatsPage = lazy(() => import('../pages/about/WhyKustomKoatsPage'))
 
-// Blog pages
+// Kustom Kulture landing page
 const KustomKultorPage = lazy(() => import('../pages/KustomKultorPage'))
-const BlogPostPage = lazy(() => import('../pages/BlogPostPage'))
 
 const PageLoader = () => (
   <div className="min-h-[60vh] flex items-center justify-center" style={{ background: "#000000" }}>
@@ -243,21 +242,12 @@ export default function AnimatedRoutes() {
           </PageTransition>
         } />
         
-        {/* Blog Routes */}
+        {/* Kustom Kulture landing page */}
         <Route path="/kustom-kultor" element={
           <PageTransition>
             <ErrorBoundary>
               <Suspense fallback={<PageLoader />}>
                 <KustomKultorPage />
-              </Suspense>
-            </ErrorBoundary>
-          </PageTransition>
-        } />
-        <Route path="/blog/:slug" element={
-          <PageTransition>
-            <ErrorBoundary>
-              <Suspense fallback={<PageLoader />}>
-                <BlogPostPage />
               </Suspense>
             </ErrorBoundary>
           </PageTransition>

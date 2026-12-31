@@ -137,14 +137,84 @@ export default function AdminERPPage() {
     setLoading(true)
     try {
       const element = labelRef.current
-      const canvas = await html2canvas(element, { scale: 2 })
-      const imgData = canvas.toDataURL('image/png')
-      
+      if (!element) throw new Error('Label preview is not available')
+
+      const labelElements = Array.from(element.querySelectorAll('[data-product-label]'))
+      if (labelElements.length === 0) {
+        throw new Error('No product labels are available to export')
+      }
+
+      const captureOptions = {
+        scale: 2,
+        onclone: (clonedDocument) => {
+          // html2canvas cannot parse the oklch() colors emitted by Tailwind v4.
+          // Replace only unsupported computed colors in the export clone; the
+          // visible ERP preview keeps its original styling.
+          const clonedWindow = clonedDocument.defaultView
+          if (!clonedWindow) return
+
+          const clonedLabelPreview = clonedDocument.querySelector('[data-label-preview]')
+          if (clonedLabelPreview) {
+            // Keep the scroll limit on screen, but remove it in the export clone
+            // so each selected product label can be captured as one whole block.
+            clonedLabelPreview.style.maxHeight = 'none'
+            clonedLabelPreview.style.height = 'auto'
+            clonedLabelPreview.style.overflow = 'visible'
+          }
+
+          clonedDocument.querySelectorAll('*').forEach((node) => {
+            const computed = clonedWindow.getComputedStyle(node)
+            const fallbackProperties = {
+              color: '#000000',
+              backgroundColor: '#FFFFFF',
+              borderTopColor: '#D1D5DB',
+              borderRightColor: '#D1D5DB',
+              borderBottomColor: '#D1D5DB',
+              borderLeftColor: '#D1D5DB',
+              boxShadow: 'none',
+              textShadow: 'none',
+            }
+
+            Object.entries(fallbackProperties).forEach(([property, fallback]) => {
+              if (computed[property]?.includes('oklch')) {
+                node.style.setProperty(property.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`), fallback, 'important')
+              }
+            })
+          })
+        },
+      }
       const pdf = new jsPDF('p', 'mm', 'a4')
       const pdfWidth = pdf.internal.pageSize.getWidth()
-      const pdfHeight = (canvas.height * pdfWidth) / canvas.width
-      
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight)
+      const pdfPageHeight = pdf.internal.pageSize.getHeight()
+      const pageMargin = 10
+      const availableWidth = pdfWidth - pageMargin * 2
+      const availableHeight = pdfPageHeight - pageMargin * 2
+      let cursorY = pageMargin
+
+      for (const [index, labelElement] of labelElements.entries()) {
+        const canvas = await html2canvas(labelElement, captureOptions)
+        const fitScale = Math.min(availableWidth / canvas.width, availableHeight / canvas.height)
+        const imageWidth = canvas.width * fitScale
+        const imageHeight = canvas.height * fitScale
+
+        // Move a whole product label to the next page instead of cutting it
+        // where a page boundary crosses the combined preview image.
+        if (cursorY + imageHeight > pdfPageHeight - pageMargin && cursorY > pageMargin) {
+          pdf.addPage()
+          cursorY = pageMargin
+        }
+
+        pdf.addImage(
+          canvas.toDataURL('image/png'),
+          'PNG',
+          (pdfWidth - imageWidth) / 2,
+          cursorY,
+          imageWidth,
+          imageHeight,
+        )
+        cursorY += imageHeight + (index < labelElements.length - 1 ? 6 : 0)
+      }
+
       pdf.save(`Product-Labels-${Date.now()}.pdf`)
       
       toast.success('Labels downloaded!')
@@ -387,6 +457,7 @@ export default function AdminERPPage() {
               {selectedProducts.length > 0 ? (
                 <div
                   ref={labelRef}
+                  data-label-preview
                   className="bg-white p-6 rounded-lg space-y-6 max-h-[600px] overflow-y-auto border border-gray-200"
                 >
                   {products
@@ -435,33 +506,40 @@ function ProductLabel({ product }) {
   }, [product])
 
   return (
-    <div className="border-2 border-gray-300 rounded-lg p-4 page-break-inside-avoid">
+    <div data-product-label className="border-2 border-gray-300 rounded-lg p-4 page-break-inside-avoid">
       <div className="grid grid-cols-2 gap-4">
         {/* QR Code */}
-        <div className="text-center">
+        <div className="h-full rounded-lg border border-dotted border-black p-5 text-center flex flex-col items-center">
           <h3 className="text-base font-bold text-black mb-1">{product.name}</h3>
           <p className="text-sm text-gray-600 mb-1">SKU: {product.custom_id || product.id}</p>
-          <p className="text-sm text-gray-600 mb-2">{formatINR(product.price)}</p>
+          <p className="text-sm text-gray-600 mb-2">
+            MRP. {formatINR(product.price)} <span className="text-[10px] font-semibold">INCL. OF ALL TAXES</span>
+          </p>
           <p className="text-xs text-gray-600 mb-2 font-semibold">QR CODE</p>
           {qrCodeURL && (
-            <img src={qrCodeURL} alt="QR Code" className="w-32 h-32 mx-auto" />
+            <div className="mx-auto w-fit p-2">
+              <img src={qrCodeURL} alt="QR Code" className="w-32 h-32" />
+            </div>
           )}
         </div>
 
         {/* Barcode */}
-        <div className="text-center">
+        <div className="h-full rounded-lg border border-dotted border-black p-5 text-center flex flex-col items-center">
           <h3 className="text-base font-bold text-black mb-1">{product.name}</h3>
           <p className="text-sm text-gray-600 mb-1">SKU: {product.custom_id || product.id}</p>
-          <p className="text-sm text-gray-600 mb-2">{formatINR(product.price)}</p>
+          <p className="text-sm text-gray-600 mb-2">
+            MRP. {formatINR(product.price)} <span className="text-[10px] font-semibold">INCL. OF ALL TAXES</span>
+          </p>
           <p className="text-xs text-gray-600 mb-2 font-semibold">BARCODE</p>
-          <div className="flex items-center justify-center">
+          <div className="flex w-full max-w-full items-center justify-center overflow-hidden p-2">
             <BarcodeComponent
-              value={product.custom_id || `PRD${product.id.toString().padStart(8, '0')}`}
-              width={1.5}
-              height={60}
-              fontSize={12}
+              value={product.display_product_id || product.product_id || product.custom_id || `PRD${product.id.toString().padStart(8, '0')}`}
+              width={1.2}
+              height={56}
+              fontSize={11}
               background="#ffffff"
               lineColor="#000000"
+              className="max-w-full h-auto"
             />
           </div>
         </div>

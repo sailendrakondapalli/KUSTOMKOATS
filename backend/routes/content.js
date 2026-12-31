@@ -25,6 +25,73 @@ const formSubmissionLimiter = rateLimit({
   legacyHeaders: false, // Disable the `X-RateLimit-*` headers
 });
 
+// ============= KUSTOM KULTURE PAGE =============
+
+// Public page content is read through the backend. Writes are restricted to admins.
+router.get('/kustom-kulture-page',
+  optionalAuth,
+  async (req, res) => {
+    try {
+      const { data, error } = await supabase
+        .from('kustom_kulture_page_content')
+        .select('*')
+        .eq('id', 1)
+        .maybeSingle();
+
+      if (error) throw error;
+      res.json({ success: true, data: data || null });
+    } catch (error) {
+      console.error('Error fetching Kustom Kulture page:', error);
+      res.status(500).json({ error: 'Failed to fetch Kustom Kulture page', message: error.message });
+    }
+  }
+);
+
+router.put('/kustom-kulture-page',
+  authenticateToken,
+  requireAdmin,
+  body('hero_title').isString().trim().isLength({ min: 1, max: 90 }),
+  body('hero_subtitle').optional().isString().isLength({ max: 160 }),
+  body('hero_image').optional({ nullable: true }).isString().isLength({ max: 2048 }),
+  body('sections').isArray({ min: 1, max: 12 }).bail().custom(sections =>
+    sections.every(section => section && typeof section.title === 'string' && section.title.trim().length > 0 &&
+      (section.content === undefined || (typeof section.content === 'string' && section.content.length <= 20000)))
+  ).withMessage('Each section must have a title'),
+  handleValidationErrors,
+  async (req, res) => {
+    try {
+      const sections = req.body.sections.map((section, index) => ({
+        id: String(section.id || `section-${index + 1}`).trim().slice(0, 80),
+        number: String(index + 1).padStart(2, '0'),
+        title: String(section.title).trim().slice(0, 80),
+        description: String(section.description || '').trim().slice(0, 240),
+        content: String(section.content || '').slice(0, 20000),
+        enabled: section.enabled !== false,
+      }));
+
+      const payload = {
+        id: 1,
+        hero_title: req.body.hero_title.trim(),
+        hero_subtitle: String(req.body.hero_subtitle || '').trim(),
+        hero_image: String(req.body.hero_image || '').trim() || null,
+        sections,
+      };
+
+      const { data, error } = await supabase
+        .from('kustom_kulture_page_content')
+        .upsert(payload, { onConflict: 'id' })
+        .select()
+        .single();
+
+      if (error) throw error;
+      res.json({ success: true, data, message: 'Kustom Kulture page saved successfully' });
+    } catch (error) {
+      console.error('Error saving Kustom Kulture page:', error);
+      res.status(500).json({ error: 'Failed to save Kustom Kulture page', message: error.message });
+    }
+  }
+);
+
 // ============= TESTIMONIALS =============
 
 // Get all testimonials (public)
@@ -494,184 +561,6 @@ router.put('/policy/:slug',
       console.error('Error updating policy page:', error);
       res.status(500).json({ 
         error: 'Failed to update policy page', 
-        message: error.message 
-      });
-    }
-  }
-);
-
-// ============= BLOG POSTS =============
-
-// Get all blog posts (public)
-router.get('/blog',
-  optionalAuth,
-  query('limit').optional().isInt({ min: 1, max: 100 }),
-  handleValidationErrors,
-  async (req, res) => {
-    try {
-      const { limit } = req.query;
-      
-      let query = supabase
-        .from('kustom_kultor_blog')
-        .select('*')
-        .eq('is_published', true)
-        .order('published_at', { ascending: false });
-      
-      if (limit) {
-        query = query.limit(parseInt(limit));
-      }
-
-      const { data, error } = await query;
-      if (error) throw error;
-
-      res.json({ success: true, data: data || [] });
-    } catch (error) {
-      console.error('Error fetching blog posts:', error);
-      res.status(500).json({ 
-        error: 'Failed to fetch blog posts', 
-        message: error.message 
-      });
-    }
-  }
-);
-
-// Get single blog post by slug (public)
-router.get('/blog/:slug',
-  optionalAuth,
-  param('slug').isString(),
-  handleValidationErrors,
-  async (req, res) => {
-    try {
-      const { slug } = req.params;
-      const { data, error } = await supabase
-        .from('kustom_kultor_blog')
-        .select('*')
-        .eq('slug', slug)
-        .eq('is_published', true)
-        .single();
-
-      if (error && error.code === 'PGRST116') {
-        return res.status(404).json({ 
-          error: 'Blog post not found' 
-        });
-      }
-      if (error) throw error;
-
-      res.json({ success: true, data });
-    } catch (error) {
-      console.error('Error fetching blog post:', error);
-      res.status(500).json({ 
-        error: 'Failed to fetch blog post', 
-        message: error.message 
-      });
-    }
-  }
-);
-
-// Create blog post (admin)
-router.post('/blog',
-  authenticateToken,
-  requireAdmin,
-  body('title').isString().notEmpty().trim(),
-  body('slug').isString().notEmpty().trim(),
-  body('content').isString().notEmpty(),
-  body('excerpt').optional().isString().trim(),
-  body('image_url').optional().isString(),
-  body('author').optional().isString().trim(),
-  body('is_published').optional().isBoolean(),
-  handleValidationErrors,
-  async (req, res) => {
-    try {
-      const { data, error } = await supabase
-        .from('kustom_kultor_blog')
-        .insert([{
-          ...req.body,
-          published_at: req.body.is_published ? new Date().toISOString() : null
-        }])
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      res.status(201).json({ 
-        success: true, 
-        data,
-        message: 'Blog post created successfully' 
-      });
-    } catch (error) {
-      console.error('Error creating blog post:', error);
-      res.status(500).json({ 
-        error: 'Failed to create blog post', 
-        message: error.message 
-      });
-    }
-  }
-);
-
-// Update blog post (admin)
-router.put('/blog/:id',
-  authenticateToken,
-  requireAdmin,
-  param('id').isUUID(),
-  handleValidationErrors,
-  async (req, res) => {
-    try {
-      const { id } = req.params;
-      const updates = { ...req.body };
-      
-      // Update published_at if changing is_published to true
-      if (req.body.is_published) {
-        updates.published_at = new Date().toISOString();
-      }
-
-      const { data, error } = await supabase
-        .from('kustom_kultor_blog')
-        .update(updates)
-        .eq('id', id)
-        .select()
-        .single();
-
-      if (error) throw error;
-
-      res.json({ 
-        success: true, 
-        data,
-        message: 'Blog post updated successfully' 
-      });
-    } catch (error) {
-      console.error('Error updating blog post:', error);
-      res.status(500).json({ 
-        error: 'Failed to update blog post', 
-        message: error.message 
-      });
-    }
-  }
-);
-
-// Delete blog post (admin)
-router.delete('/blog/:id',
-  authenticateToken,
-  requireAdmin,
-  param('id').isUUID(),
-  handleValidationErrors,
-  async (req, res) => {
-    try {
-      const { id } = req.params;
-      const { error } = await supabase
-        .from('kustom_kultor_blog')
-        .delete()
-        .eq('id', id);
-
-      if (error) throw error;
-
-      res.json({ 
-        success: true, 
-        message: 'Blog post deleted successfully' 
-      });
-    } catch (error) {
-      console.error('Error deleting blog post:', error);
-      res.status(500).json({ 
-        error: 'Failed to delete blog post', 
         message: error.message 
       });
     }

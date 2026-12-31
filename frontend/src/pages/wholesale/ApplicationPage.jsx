@@ -1,4 +1,4 @@
-﻿import { useState } from "react"
+import { useState } from "react"
 import { Helmet } from "react-helmet-async"
 import { Link, useNavigate } from "react-router-dom"
 import { ArrowLeft, CheckCircle, Building, User, Mail, Phone, MapPin, MessageSquare } from "lucide-react"
@@ -16,6 +16,7 @@ export default function ApplicationPage() {
     phone_number: '',
     business_name: '',
     application_type: 'wholesaler',
+    gstin: '',
     city: '',
     state: '',
     pincode: '',
@@ -49,6 +50,7 @@ export default function ApplicationPage() {
         phone_number: '',
         business_name: '',
         application_type: 'wholesaler',
+        gstin: '',
         city: '',
         state: '',
         pincode: '',
@@ -86,7 +88,7 @@ export default function ApplicationPage() {
               Thank you for your interest in partnering with Kustom Koats. We've received your application and it has been sent to our admin team for review.
             </p>
             <p className="text-sm mb-8" style={{ color: "#999999", fontFamily: "'Inter', sans-serif" }}>
-              Our team will review your application and contact you via email within 2-3 business days. Once approved, wholesale pricing will be automatically enabled for your account.
+              Our team will review your application and contact you via email within 2-3 business days. Once approved, the correct dealer or wholesaler pricing tier will be enabled for the account using this email address.
             </p>
             <Link
               to="/wholesale"
@@ -105,7 +107,7 @@ export default function ApplicationPage() {
     <>
       <Helmet>
         <title>Apply Now - Kustom Koats</title>
-        <meta name="description" content="Submit your partnership application for dealer, distributor, or wholesaler access" />
+        <meta name="description" content="Submit your partnership application for dealer or wholesaler access" />
       </Helmet>
 
       <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
@@ -132,7 +134,7 @@ export default function ApplicationPage() {
               WHOLESALE APPLICATION
             </h1>
             <p className="text-lg max-w-2xl" style={{ color: "#CCCCCC", fontFamily: "'Inter', sans-serif" }}>
-              Join our network of dealers, distributors, and wholesalers
+              Join our network of dealers and wholesalers
             </p>
           </div>
         </section>
@@ -147,9 +149,10 @@ export default function ApplicationPage() {
                   style={{ color: "#000000", fontFamily: "'Inter', sans-serif", letterSpacing: "1.5px" }}>
                   Application Type *
                 </label>
-                <div className="grid grid-cols-1 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {[
-                    { value: 'wholesaler', label: 'Wholesale', desc: 'Bulk purchasing' }
+                    { value: 'wholesaler', label: 'Wholesaler', desc: 'Bulk purchasing for resale' },
+                    { value: 'dealer', label: 'Dealer', desc: 'Authorized dealer partnership' }
                   ].map(type => (
                     <label key={type.value} className="cursor-pointer">
                       <input
@@ -252,6 +255,27 @@ export default function ApplicationPage() {
                       style={{ fontFamily: "'Inter', sans-serif" }}
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-sm font-semibold mb-2"
+                      style={{ color: "#000000", fontFamily: "'Inter', sans-serif" }}>
+                      GSTIN Number
+                    </label>
+                    <input
+                      type="text"
+                      name="gstin"
+                      value={formData.gstin}
+                      onChange={handleChange}
+                      placeholder="e.g., 22AAAAA0000A1Z5"
+                      pattern="[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}"
+                      title="Please enter a valid GSTIN (e.g., 22AAAAA0000A1Z5)"
+                      className="w-full px-4 py-3 border-2 border-gray-200 rounded-lg outline-none transition-colors focus:border-[#CA2A31]"
+                      style={{ fontFamily: "'Inter', sans-serif" }}
+                    />
+                    <p className="text-xs mt-1" style={{ color: "#999999" }}>
+                      Format: 22AAAAA0000A1Z5 (optional but recommended)
+                    </p>
+                  </div>
                 </div>
               </div>
 
@@ -353,7 +377,7 @@ export default function ApplicationPage() {
                 <p className="text-sm" style={{ color: "#92400E", fontFamily: "'Inter', sans-serif", lineHeight: "1.6" }}>
                   <strong>Note:</strong> After submission, your application will be sent to our admin team for review. 
                   You will receive an email notification once your application has been approved or if we need additional information. 
-                  Upon approval, wholesale pricing will be automatically enabled for your account.
+                  Upon approval, the correct dealer or wholesaler pricing tier will be enabled for the account using this email address.
                 </p>
               </div>
             </form>

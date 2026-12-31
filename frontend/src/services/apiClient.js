@@ -235,6 +235,18 @@ export const wholesaleAPI = {
     method: 'POST',
     body: JSON.stringify(applicationData),
   }),
+
+  getMyAccess: () => apiCall('/wholesale/me'),
+
+  getApplications: (params = {}) => {
+    const queryString = new URLSearchParams(params).toString();
+    return apiCall(`/wholesale/applications${queryString ? `?${queryString}` : ''}`);
+  },
+
+  updateApplication: (id, updates) => apiCall(`/wholesale/applications/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  }),
   
   getAll: () => apiCall('/wholesale'),
   
@@ -307,12 +319,8 @@ export const contentAPI = {
   getAllPolicyPages: () => apiCall('/content/policy'),
   updatePolicyPage: (slug, data) => apiCall(`/content/policy/${slug}`, { method: 'PUT', body: JSON.stringify(data) }),
   
-  // Blog Posts
-  getBlogPosts: (limit) => apiCall(`/content/blog${limit ? `?limit=${limit}` : ''}`),
-  getBlogPost: (slug) => apiCall(`/content/blog/${slug}`),
-  createBlogPost: (data) => apiCall('/content/blog', { method: 'POST', body: JSON.stringify(data) }),
-  updateBlogPost: (id, data) => apiCall(`/content/blog/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
-  deleteBlogPost: (id) => apiCall(`/content/blog/${id}`, { method: 'DELETE' }),
+  getKustomKulturePage: () => apiCall('/content/kustom-kulture-page'),
+  updateKustomKulturePage: (data) => apiCall('/content/kustom-kulture-page', { method: 'PUT', body: JSON.stringify(data) }),
   
   // Categories
   getCategories: () => apiCall('/content/categories'),

@@ -19,7 +19,7 @@ const AdminPaymentFailuresPage = lazy(() => import('./pages/admin/AdminPaymentFa
 const AdminCategoriesPage = lazy(() => import('./pages/admin/AdminCategoriesPage'))
 const AdminCustomersPage  = lazy(() => import('./pages/admin/AdminCustomersPage'))
 const AdminWholesalePage  = lazy(() => import('./pages/admin/AdminWholesalePage'))
-const AdminBlogPage       = lazy(() => import('./pages/admin/AdminBlogPage'))
+const AdminKustomKulturePage = lazy(() => import('./pages/admin/AdminKustomKulturePage'))
 const AdminPromoCodesPage = lazy(() => import('./pages/admin/AdminPromoCodesPage'))
 const AdminTestimonialsPage = lazy(() => import('./pages/admin/AdminTestimonialsPage'))
 const AdminPageContentEditor = lazy(() => import('./pages/admin/AdminPageContentEditor'))
@@ -185,12 +185,14 @@ export default function App() {
                 </Suspense>
               </ErrorBoundary>
             } />
-            <Route path="/admin/blog" element={
-              <ErrorBoundary>
-                <Suspense fallback={<AdminLoader />}>
-                  <AdminBlogPage />
-                </Suspense>
-              </ErrorBoundary>
+            <Route path="/admin/kustom-kulture" element={
+              <ProtectedAdminRoute>
+                <ErrorBoundary>
+                  <Suspense fallback={<AdminLoader />}>
+                    <AdminKustomKulturePage />
+                  </Suspense>
+                </ErrorBoundary>
+              </ProtectedAdminRoute>
             } />
             <Route path="/admin/promo-codes" element={
               <ErrorBoundary>

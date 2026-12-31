@@ -1,244 +1,205 @@
-﻿import { useState, useEffect } from "react"
-import { Link } from "react-router-dom"
-import { Helmet } from "react-helmet-async"
-import { Calendar, User, Heart, Eye, ArrowRight } from "lucide-react"
-import api from "../services/apiClient"
-import ScrollReveal from "../components/ScrollReveal"
-import PageBanner from "../components/PageBanner"
+import { useEffect, useMemo, useState } from 'react'
+import { Helmet } from 'react-helmet-async'
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  Building2,
+  CarFront,
+  Lightbulb,
+  Mic2,
+  Wrench,
+} from 'lucide-react'
+import ScrollReveal from '../components/ScrollReveal'
+import api from '../services/apiClient'
+import {
+  createDefaultKustomKulturePage,
+  normalizeKustomKulturePage,
+} from '../utils/kustomKultureContent'
+
+const SECTION_ICONS = [BookOpen, Mic2, Building2, Wrench, CarFront, Lightbulb, ArrowUpRight]
 
 export default function KustomKultorPage() {
-  const [posts, setPosts] = useState([])
-  const [categories, setCategories] = useState([])
-  const [selectedCategory, setSelectedCategory] = useState("all")
-  const [loading, setLoading] = useState(true)
+  const [page, setPage] = useState(() => createDefaultKustomKulturePage())
+  const [activeSectionId, setActiveSectionId] = useState(null)
 
   useEffect(() => {
-    loadPosts()
-    loadCategories()
-  }, [selectedCategory])
-
-  const loadPosts = async () => {
-    try {
-      const response = await api.content.getBlogPosts()
-      let data = response.data || []
-      
-      // Filter by category if needed
-      if (selectedCategory !== "all") {
-        data = data.filter(post => post.category === selectedCategory)
+    let mounted = true
+    const load = async () => {
+      try {
+        const response = await api.content.getKustomKulturePage()
+        if (mounted && response?.data) setPage(normalizeKustomKulturePage(response.data))
+      } catch (error) {
+        console.error('Error loading Kustom Kulture page:', error)
       }
-
-      setPosts(data)
-    } catch (error) {
-      console.error("Error loading posts:", error)
-    } finally {
-      setLoading(false)
     }
-  }
+    load()
+    return () => { mounted = false }
+  }, [])
 
-  const loadCategories = async () => {
-    try {
-      // Get categories - may need to add this endpoint to backend if it doesn't exist
-      const response = await api.content.getCategories()
-      setCategories(response.data || [])
-    } catch (error) {
-      console.error("Error loading categories:", error)
+  const sections = useMemo(() => page.sections.filter(section => section.enabled !== false), [page.sections])
+  const activeSection = sections.find(section => section.id === activeSectionId) || sections[0]
+  const activeIndex = activeSection ? sections.findIndex(section => section.id === activeSection.id) : -1
+
+  const selectSection = (sectionId, scrollToContent = false) => {
+    setActiveSectionId(sectionId)
+    if (scrollToContent) {
+      window.setTimeout(() => {
+        document.getElementById('kulture-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 0)
     }
-  }
-
-  const formatDate = (dateString) => {
-    const date = new Date(dateString)
-    const day = date.getDate()
-    const month = date.toLocaleDateString('en-US', { month: 'short' }).toUpperCase()
-    return { day, month }
   }
 
   return (
     <>
       <Helmet>
-        <title>KULTURE - Kustom Kultor | Kustom Koats</title>
-        <meta name="description" content="Explore automotive inspiration, how-to guides, and industry insights from Kustom Koats." />
+        <title>{page.hero_title || 'KUSTOM KULTURE'} | Kustom Koats</title>
+        <meta name="description" content={page.hero_subtitle || 'People, craft and ideas from custom automotive culture.'} />
       </Helmet>
 
-      <div className="min-h-screen" style={{ background: "#FFFFFF" }}>
-        <PageBanner pageIdentifier="kulture" fallback={
-        <section className="relative py-20" style={{ background: "#000000" }}>
-          <div className="max-w-7xl mx-auto px-6 lg:px-12 xl:px-20 text-center">
-            <h1 
-              className="text-4xl md:text-5xl font-bold mb-4"
-              style={{ 
-                fontFamily: "'Rajdhani', sans-serif", 
-                color: "#FFFFFF",
-                letterSpacing: "0.05em"
-              }}
-            >
-              KULTURE
-            </h1>
-            <div className="flex items-center justify-center gap-2 text-sm" style={{ color: "#CCCCCC" }}>
-              <Link to="/" className="hover:text-white transition-colors">Home</Link>
-              <span>/</span>
-              <span>KULTURE</span>
+      <div className="bg-white text-[#151515]">
+        <section className="relative isolate flex min-h-[620px] items-center overflow-hidden bg-[#080808] pt-20 text-white sm:min-h-[680px]">
+          {page.hero_image ? (
+            <img src={page.hero_image} alt="" aria-hidden="true" className="absolute inset-0 -z-20 h-full w-full object-cover" />
+          ) : null}
+          <div className="absolute inset-0 -z-10" style={{
+            background: page.hero_image
+              ? 'linear-gradient(90deg, rgba(5,5,5,.96) 0%, rgba(5,5,5,.78) 48%, rgba(5,5,5,.28) 100%), linear-gradient(0deg, rgba(5,5,5,.55), transparent 45%)'
+              : 'radial-gradient(ellipse at 78% 50%, rgba(202,42,49,.18), transparent 34%), radial-gradient(ellipse at 80% 100%, rgba(255,255,255,.08), transparent 35%), linear-gradient(115deg, #050505 0%, #111 64%, #080808 100%)',
+          }} />
+          <div className="absolute right-[-8rem] top-1/2 -z-10 hidden h-[34rem] w-[34rem] -translate-y-1/2 rounded-full border border-white/[0.07] lg:block" />
+          <div className="absolute right-[-2rem] top-1/2 -z-10 hidden h-[22rem] w-[22rem] -translate-y-1/2 rounded-full border border-[#CA2A31]/30 lg:block" />
+
+          <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-center gap-12 px-6 pb-20 pt-20 sm:px-10 lg:grid-cols-[1.1fr_.9fr] lg:px-16 lg:py-24">
+            <div>
+              <div className="mb-7 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.3em] text-white/65 sm:text-xs">
+                <span className="h-px w-10 bg-[#CA2A31]" />
+                Kustom Koats / Kulture
+              </div>
+              <h1 className="max-w-4xl text-5xl font-black uppercase leading-[.88] tracking-[-0.05em] text-white sm:text-7xl md:text-8xl" style={{ fontFamily: "'Rajdhani', sans-serif" }}>
+                {page.hero_title || 'KUSTOM KULTURE'}
+              </h1>
+              <p className="mt-6 max-w-xl text-sm font-semibold uppercase tracking-[0.23em] text-white/80 sm:text-base">
+                {page.hero_subtitle || 'DRIVEN BY KULTURE.'}
+              </p>
+              <p className="mt-7 max-w-lg text-sm leading-7 text-white/85 sm:text-base">
+                A closer look at the people, builds, businesses and ideas moving custom automotive culture forward.
+              </p>
+              <a href="#kulture-index" className="mt-9 inline-flex items-center gap-3 border border-white/40 px-5 py-3 text-[10px] font-bold uppercase tracking-[0.18em] transition-colors hover:border-[#CA2A31] hover:bg-[#CA2A31]">
+                Explore the Kulture <ArrowDown size={15} />
+              </a>
+            </div>
+            <div className="hidden justify-end lg:flex">
+              <div className="relative flex h-64 w-64 items-center justify-center rounded-full border border-white/20 text-center xl:h-80 xl:w-80">
+                <div className="absolute inset-4 rounded-full border border-[#CA2A31]/50" />
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-[0.34em] text-white/65">Built around</span>
+                  <span className="mt-1 block text-5xl font-black tracking-[-0.08em] text-white xl:text-6xl" style={{ fontFamily: "'Rajdhani', sans-serif" }}>KULTURE</span>
+                  <span className="mx-auto mt-4 block h-1 w-12 bg-[#CA2A31]" />
+                  <span className="mt-4 block text-[9px] font-semibold uppercase tracking-[0.25em] text-white/65">Craft · Community · Custom</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="absolute bottom-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/25 to-transparent" />
+        </section>
+
+        <section id="kulture-index" className="scroll-mt-20 bg-[#0A0A0A] px-6 py-16 text-white sm:px-10 sm:py-20 lg:px-16">
+          <div className="mx-auto max-w-7xl">
+            <div className="mb-9 flex flex-col justify-between gap-5 border-b border-white/20 pb-7 md:flex-row md:items-end">
+              <div>
+                <p className="mb-3 text-[10px] font-bold uppercase tracking-[0.3em] text-[#CA2A31]">The Kulture Index</p>
+                <h2 className="text-4xl font-bold uppercase leading-none tracking-[-0.035em] text-white sm:text-5xl" style={{ fontFamily: "'Rajdhani', sans-serif" }}>Find your lane.</h2>
+              </div>
+              <p className="max-w-md text-sm leading-6 text-white/80">Seven perspectives on the people, craft and ideas shaping the custom automotive world.</p>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {sections.map((section, index) => {
+                const Icon = SECTION_ICONS[index % SECTION_ICONS.length]
+                const isActive = activeSection?.id === section.id
+                return (
+                  <ScrollReveal key={section.id}>
+                    <button
+                      type="button"
+                      onClick={() => selectSection(section.id, true)}
+                      aria-label={`Open ${section.title} content`}
+                      aria-pressed={isActive}
+                      className={`group block h-full min-h-52 w-full border p-6 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[#CA2A31] sm:p-7 ${isActive ? 'border-[#CA2A31] bg-white/[0.07]' : 'border-white/15 bg-white/[0.025] hover:border-[#CA2A31]/70 hover:bg-white/[0.045]'}`}
+                    >
+                      <div className="mb-8 flex items-center justify-between">
+                        <span className="font-bold text-[#E35A60]" style={{ fontFamily: "'Rajdhani', sans-serif", fontSize: '1.65rem' }}>{String(index + 1).padStart(2, '0')}</span>
+                        <Icon className="text-white/65 transition-colors group-hover:text-[#E35A60]" size={19} aria-hidden="true" />
+                      </div>
+                      <h3 className="text-xl font-bold uppercase leading-tight tracking-[0.03em] text-white" style={{ fontFamily: "'Rajdhani', sans-serif" }}>{section.title}</h3>
+                      {section.description && <p className="mt-3 text-sm leading-6 text-white/80">{section.description}</p>}
+                      <span className="mt-6 inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[#E35A60]">View section <ArrowRight size={14} /></span>
+                    </button>
+                  </ScrollReveal>
+                )
+              })}
             </div>
           </div>
         </section>
-        } />
 
-        {/* Category Filter */}
-        <section className="py-8 border-b" style={{ borderColor: "#E5E5E5" }}>
-          <div className="max-w-7xl mx-auto px-6 lg:px-12 xl:px-20">
-            <div className="flex flex-wrap gap-3 justify-center">
-              <button
-                className="px-6 py-2 rounded-lg font-medium"
-                style={{
-                  background: "#CA2A31",
-                  color: "#FFFFFF"
-                }}
-              >
-                All Posts
-              </button>
-            </div>
-          </div>
-        </section>
-
-        {/* Blog Posts Grid */}
-        <section className="py-16">
-          <div className="max-w-7xl mx-auto px-6 lg:px-12 xl:px-20">
-            {loading ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {Array(6).fill(0).map((_, i) => (
-                  <div key={i} className="animate-pulse">
-                    <div className="aspect-[4/3] bg-gray-200 rounded-lg mb-4"></div>
-                    <div className="h-6 bg-gray-200 rounded mb-2 w-3/4"></div>
-                    <div className="h-4 bg-gray-200 rounded mb-3 w-full"></div>
-                    <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                  </div>
-                ))}
+        <main id="kulture-content" className="scroll-mt-6 bg-white px-6 py-12 sm:px-10 sm:py-16 lg:px-16">
+          <div className="mx-auto max-w-7xl">
+            <header className="grid gap-7 border-b border-[#D8D8D8] pb-7 lg:grid-cols-[minmax(280px,.8fr)_1.35fr] lg:items-end lg:gap-10">
+              <div>
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.28em] text-[#CA2A31]">Kustom Kulture</p>
+                <h2 className="text-4xl font-black uppercase leading-none tracking-[-0.035em] text-black sm:text-5xl" style={{ fontFamily: "'Rajdhani', sans-serif" }}>Section content</h2>
+                <p className="mt-4 max-w-xl text-sm leading-6 text-[#666]">Choose a section to view the content added for it.</p>
               </div>
-            ) : posts.length === 0 ? (
-              <div className="text-center py-20">
-                <p className="text-lg" style={{ color: "#666666" }}>
-                  No blog posts available yet. Check back soon!
-                </p>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-                {posts.map((post, idx) => {
-                  const { day, month } = formatDate(post.published_at || post.created_at)
-                  const category = categories.find(c => c.slug === post.category)
 
+              <nav role="tablist" aria-label="Kustom Kulture sections" className="flex flex-wrap gap-2">
+                {sections.map((section, index) => {
+                  const isActive = activeSection?.id === section.id
                   return (
-                    <ScrollReveal key={post.id} delay={idx * 0.1}>
-                      <Link 
-                        to={`/blog/${post.slug}`}
-                        className="group block"
-                      >
-                        {/* Featured Image */}
-                        <div className="relative aspect-[4/3] rounded-lg overflow-hidden mb-4" style={{ background: "#FFFFFF" }}>
-                          {post.featured_image ? (
-                            <img 
-                              src={post.featured_image}
-                              alt={post.title}
-                              className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105"
-                            />
-                          ) : (
-                            <div 
-                              className="w-full h-full flex items-center justify-center"
-                              style={{ background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)" }}
-                            >
-                              <div className="text-6xl font-bold" style={{ color: "rgba(255,255,255,0.3)" }}>
-                                KK
-                              </div>
-                            </div>
-                          )}
-
-                          {/* Date Badge */}
-                          <div 
-                            className="absolute top-4 left-4 w-16 h-16 rounded-lg flex flex-col items-center justify-center"
-                            style={{ background: "#FFFFFF", boxShadow: "0 4px 12px rgba(0,0,0,0.1)" }}
-                          >
-                            <div className="text-2xl font-bold leading-none" style={{ color: "#000000" }}>
-                              {day}
-                            </div>
-                            <div className="text-xs font-bold mt-1" style={{ color: "#CA2A31" }}>
-                              {month}
-                            </div>
-                          </div>
-
-                          {/* Category Badge */}
-                          {category && (
-                            <div 
-                              className="absolute top-4 right-4 px-3 py-1 rounded-full text-xs font-bold uppercase"
-                              style={{ 
-                                background: category.color,
-                                color: "#FFFFFF"
-                              }}
-                            >
-                              {category.name}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Content */}
-                        <div>
-                          <h3 
-                            className="text-xl font-bold mb-3 transition-colors group-hover:text-[#CA2A31]"
-                            style={{ 
-                              fontFamily: "'Inter', sans-serif", 
-                              color: "#000000",
-                              lineHeight: "1.4"
-                            }}
-                          >
-                            {post.title}
-                          </h3>
-
-                          {post.excerpt && (
-                            <p 
-                              className="text-sm mb-4 line-clamp-2"
-                              style={{ 
-                                fontFamily: "'Inter', sans-serif", 
-                                color: "#666666",
-                                lineHeight: "1.6"
-                              }}
-                            >
-                              {post.excerpt}
-                            </p>
-                          )}
-
-                          {/* Meta Info */}
-                          <div className="flex items-center gap-4 text-xs" style={{ color: "#999999" }}>
-                            {post.views > 0 && (
-                              <div className="flex items-center gap-1">
-                                <Eye size={14} />
-                                {post.views}
-                              </div>
-                            )}
-                            {post.likes > 0 && (
-                              <div className="flex items-center gap-1">
-                                <Heart size={14} />
-                                {post.likes}
-                              </div>
-                            )}
-                          </div>
-
-                          {/* Read More */}
-                          <div
-                            className="inline-flex items-center gap-2 text-sm font-medium mt-4 transition-all group-hover:gap-3"
-                            style={{ 
-                              fontFamily: "'Inter', sans-serif", 
-                              color: "#CA2A31"
-                            }}
-                          >
-                            CONTINUE READING
-                            <ArrowRight size={16} />
-                          </div>
-                        </div>
-                      </Link>
-                    </ScrollReveal>
+                    <button
+                      key={section.id}
+                      type="button"
+                      role="tab"
+                      id={`kulture-tab-${index + 1}`}
+                      aria-selected={isActive}
+                      aria-controls="kulture-section-panel"
+                      onClick={() => setActiveSectionId(section.id)}
+                      className={`min-h-9 border px-3 py-2 text-[9px] font-bold uppercase tracking-[0.12em] transition-colors focus:outline-none focus:ring-2 focus:ring-[#CA2A31] sm:px-4 sm:text-[10px] ${isActive ? 'border-[#CA2A31] bg-[#CA2A31] text-white' : 'border-[#D3D3D3] bg-white text-[#333] hover:border-[#CA2A31] hover:text-[#CA2A31]'}`}
+                    >
+                      {section.title}
+                    </button>
                   )
                 })}
-              </div>
+              </nav>
+            </header>
+
+            {activeSection ? (
+              <section
+                key={activeSection.id}
+                id="kulture-section-panel"
+                role="tabpanel"
+                aria-labelledby={`kulture-tab-${activeIndex + 1}`}
+                className="relative mt-7 min-h-[280px] overflow-hidden bg-[#101010] px-7 py-10 text-white sm:min-h-[320px] sm:px-10 sm:py-12 lg:px-12"
+                tabIndex={0}
+              >
+                <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-20 h-56 w-56 rounded-full border border-white/10 sm:-right-2 sm:-top-24 sm:h-64 sm:w-64" />
+                <div aria-hidden="true" className="pointer-events-none absolute -right-3 -top-16 h-48 w-48 rounded-full border border-[#CA2A31]/50 sm:right-4 sm:-top-20 sm:h-56 sm:w-56" />
+                <div className="relative z-10 max-w-3xl">
+                  <span className="mb-5 block h-1 w-11 bg-[#CA2A31]" />
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em] text-[#E35A60]">Section {String(activeIndex + 1).padStart(2, '0')}</p>
+                  <h3 className="text-3xl font-black uppercase leading-tight text-white sm:text-4xl" style={{ fontFamily: "'Rajdhani', sans-serif" }}>{activeSection.title}</h3>
+                  {activeSection.description && <p className="mt-4 max-w-2xl text-sm font-semibold leading-7 text-white/85 sm:text-base">{activeSection.description}</p>}
+                  <div className="mt-5 whitespace-pre-wrap break-words text-sm leading-7 text-white/80 sm:text-base">
+                    {activeSection.content || <p className="text-white/65">Content for this section will appear here once it has been added in the admin.</p>}
+                  </div>
+                  <div className="mt-8 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.18em] text-white/50">Kustom Kulture <ArrowUpRight size={13} aria-hidden="true" /></div>
+                </div>
+              </section>
+            ) : (
+              <section className="mt-7 flex min-h-[280px] items-center justify-center border border-dashed border-[#D3D3D3] px-6 text-center text-sm text-[#777]">No visible Kustom Kulture sections are available.</section>
             )}
           </div>
-        </section>
+        </main>
       </div>
     </>
   )

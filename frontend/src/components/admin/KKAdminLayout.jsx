@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import {
   Package, Tag, ShoppingBag, Users,
   Store, Menu, X, ChevronRight, Handshake,
-  BarChart2, FileText, Ticket, MessageSquare, BookOpen, HelpCircle, Link2, Receipt, CreditCard, ArrowLeftRight, Box, FileText as EWayBillIcon, Settings, AlertCircle, Shield, Mail
+  BarChart2, Ticket, MessageSquare, BookOpen, HelpCircle, Link2, Receipt, CreditCard, ArrowLeftRight, Box, FileText as EWayBillIcon, Settings, AlertCircle, Shield, Mail
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -26,7 +26,7 @@ const NAV_ITEMS = [
   { path: '/admin/promo-codes', label: 'Promo Codes', icon: Ticket },
   { path: '/admin/testimonials', label: 'Testimonials', icon: MessageSquare },
   { path: '/admin/wholesale',  label: 'Wholesale',   icon: Handshake },
-  { path: '/admin/blog',       label: 'Blog',        icon: FileText },
+  { path: '/admin/kustom-kulture', label: 'Kustom Kulture Page', icon: BookOpen },
   { path: '/admin/page-content', label: 'Page Content', icon: BookOpen },
   { path: '/admin/faqs',       label: 'FAQs',        icon: HelpCircle },
   { path: '/admin/footer-links', label: 'Footer Links', icon: Link2 },

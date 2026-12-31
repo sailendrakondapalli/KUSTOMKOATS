@@ -302,9 +302,9 @@ export default function OrdersPage() {
             ) : (
               <>
                 <p className="text-[#4B3420] text-lg font-semibold mb-2">No orders yet</p>
-                <p className="text-[#8B6A4A] text-sm mb-6">Your sacred bead orders will appear here</p>
+                <p className="text-[#8B6A4A] text-sm mb-6">Your orders will appear here</p>
                 <Link to="/products" className="px-6 py-2.5 bg-[#5D3A1A] text-white rounded-lg text-sm font-semibold hover:bg-[#7A4E28] transition-all">
-                  Shop Horse Riding
+                  Shop Our Products
                 </Link>
               </>
             )}

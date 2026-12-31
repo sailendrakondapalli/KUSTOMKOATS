@@ -1003,11 +1003,16 @@ export async function sendWholesaleApprovalEmail({
   contactPerson,
   email,
   applicationId,
+  applicationType = 'wholesaler',
   wholesaleDiscount,
   loginUrl,
 }) {
   const safeBusinessName = escapeHtml(businessName);
   const safeContactPerson = escapeHtml(contactPerson);
+  const normalizedType = String(applicationType || '').toLowerCase();
+  const applicationTypeLabel = normalizedType === 'dealer' ? 'Dealer'
+    : normalizedType === 'distributor' ? 'Distributor' : 'Wholesaler';
+  const tierName = applicationTypeLabel.toLowerCase();
 
   const content = `
     <div style="text-align: center; margin-bottom: 32px;">
@@ -1015,19 +1020,19 @@ export async function sendWholesaleApprovalEmail({
         <span style="color: #155724; font-size: 16px; font-weight: 600;">✓ Application Approved</span>
       </div>
       <h2 style="margin: 0 0 8px 0; color: #000; font-size: 26px;">Congratulations, ${safeContactPerson}!</h2>
-      <p style="margin: 0; color: #666; font-size: 15px;">Your wholesale application has been approved</p>
+      <p style="margin: 0; color: #666; font-size: 15px;">Your ${tierName} application has been approved</p>
     </div>
 
     <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 24px; border-radius: 8px; margin-bottom: 24px; text-align: center;">
       <p style="margin: 0 0 8px 0; color: rgba(255,255,255,0.9); font-size: 13px;">Welcome to</p>
-      <p style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 700; letter-spacing: 1px;">KUSTOM KOATS WHOLESALE</p>
+      <p style="margin: 0; color: #ffffff; font-size: 24px; font-weight: 700; letter-spacing: 1px;">KUSTOM KOATS ${applicationTypeLabel.toUpperCase()}</p>
     </div>
 
     <div style="background: #f8f9fa; padding: 24px; border-radius: 8px; margin-bottom: 24px;">
-      <h3 style="margin: 0 0 16px 0; color: #000; font-size: 18px;">Your Wholesale Benefits:</h3>
+      <h3 style="margin: 0 0 16px 0; color: #000; font-size: 18px;">Your ${applicationTypeLabel} Benefits:</h3>
       <div style="margin-bottom: 12px;">
         <span style="display: inline-block; width: 32px; height: 32px; background: #28a745; color: white; border-radius: 50%; text-align: center; line-height: 32px; margin-right: 12px;">✓</span>
-        <span style="color: #333; font-size: 14px;"><strong>Special Pricing:</strong> ${wholesaleDiscount ? wholesaleDiscount + '% discount' : 'Exclusive wholesale rates'}</span>
+        <span style="color: #333; font-size: 14px;"><strong>Special Pricing:</strong> ${wholesaleDiscount ? wholesaleDiscount + '% discount' : `Exclusive ${tierName} rates`}</span>
       </div>
       <div style="margin-bottom: 12px;">
         <span style="display: inline-block; width: 32px; height: 32px; background: #28a745; color: white; border-radius: 50%; text-align: center; line-height: 32px; margin-right: 12px;">✓</span>
@@ -1046,7 +1051,7 @@ export async function sendWholesaleApprovalEmail({
     <div style="background: #fff3cd; padding: 20px; border-radius: 8px; border-left: 4px solid #ffc107; margin-bottom: 24px;">
       <p style="margin: 0; color: #856404; font-size: 14px; line-height: 1.6;">
         <strong>Getting Started:</strong><br>
-        1. Log in to your account to see wholesale pricing<br>
+        1. Log in to your account to see your ${tierName} pricing<br>
         2. Browse our catalog with your special rates<br>
         3. Place your first order and enjoy exclusive benefits
       </p>
@@ -1065,11 +1070,11 @@ export async function sendWholesaleApprovalEmail({
     to: email,
     recipientName: contactPerson,
     emailType: 'wholesale_approved',
-    subject: '🎉 Wholesale Application Approved — KUSTOM KOATS',
+    subject: `🎉 ${applicationTypeLabel} Application Approved — KUSTOM KOATS`,
     html,
     relatedApplicationId: applicationId,
     priority: 3,
-    metadata: { applicationId, businessName, contactPerson, wholesaleDiscount },
+    metadata: { applicationId, businessName, contactPerson, applicationType: normalizedType, wholesaleDiscount },
   });
 }
 
@@ -1081,16 +1086,20 @@ export async function sendWholesaleRejectionEmail({
   contactPerson,
   email,
   applicationId,
+  applicationType = 'wholesaler',
   reason,
 }) {
   const safeContactPerson = escapeHtml(contactPerson);
   const safeReason = reason ? escapeHtml(reason) : 'Unfortunately, we are unable to approve your application at this time.';
+  const normalizedType = String(applicationType || '').toLowerCase();
+  const applicationTypeLabel = normalizedType === 'dealer' ? 'Dealer'
+    : normalizedType === 'distributor' ? 'Distributor' : 'Wholesaler';
 
   const content = `
     <h2 style="margin: 0 0 16px 0; color: #000; font-size: 24px;">Hello ${safeContactPerson},</h2>
     
     <p style="margin: 0 0 16px 0; color: #555; font-size: 16px; line-height: 1.6;">
-      Thank you for your interest in becoming a wholesale partner with KUSTOM KOATS.
+      Thank you for your interest in becoming a ${applicationTypeLabel.toLowerCase()} partner with KUSTOM KOATS.
     </p>
 
     <div style="background: #f8d7da; padding: 20px; border-radius: 8px; border-left: 4px solid #dc3545; margin: 24px 0;">
@@ -1126,11 +1135,11 @@ export async function sendWholesaleRejectionEmail({
     to: email,
     recipientName: contactPerson,
     emailType: 'wholesale_rejected',
-    subject: 'Wholesale Application Update — KUSTOM KOATS',
+    subject: `${applicationTypeLabel} Application Update — KUSTOM KOATS`,
     html,
     relatedApplicationId: applicationId,
     priority: 4,
-    metadata: { applicationId, businessName, contactPerson },
+    metadata: { applicationId, businessName, contactPerson, applicationType: normalizedType },
   });
 }
 

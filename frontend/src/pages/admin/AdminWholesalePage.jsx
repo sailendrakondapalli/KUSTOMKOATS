@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Helmet } from 'react-helmet-async'
 import { Search, Eye, CheckCircle, XCircle, Clock, Handshake, Mail, Phone, MapPin, Building } from 'lucide-react'
-import { supabase } from '../../lib/supabase'
+import api from '../../services/apiClient'
 import KKAdminLayout from '../../components/admin/KKAdminLayout'
 import toast from 'react-hot-toast'
 
@@ -67,18 +67,16 @@ export default function AdminWholesalePage() {
 
   const load = async () => {
     setLoading(true)
-    const { data, error } = await supabase
-      .from('wholesale_applications')
-      .select('*')
-      .order('created_at', { ascending: false })
-
-    if (error) {
+    try {
+      const response = await api.wholesale.getApplications({ limit: 100 })
+      setApplications(response.data || [])
+    } catch (error) {
       console.error('wholesale_applications fetch error:', error.message)
       setApplications([])
-    } else {
-      setApplications(data || [])
+      toast.error(error.message || 'Failed to load applications')
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }
 
   useEffect(() => { load() }, [])
@@ -97,31 +95,17 @@ export default function AdminWholesalePage() {
     setUpdatingId(id)
     
     try {
-      // Use API endpoint instead of direct Supabase update
-      // This ensures the backend logic (granting wholesale access) runs
-      const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:3001/api'}/wholesale/applications/${id}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${(await supabase.auth.getSession()).data.session?.access_token}`
-        },
-        body: JSON.stringify({
-          status: newStatus,
-          ...(adminNotes && { notes: adminNotes })  // Only include notes if it has a value
-        })
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.message || 'Failed to update status');
-      }
-
+      await api.wholesale.updateApplication(id, {
+        status: newStatus,
+        notes: adminNotes.trim(),
+      })
       toast.success(`Application ${newStatus}!`);
       if (newStatus === 'approved') {
-        toast.success('Wholesale access granted to user!', { duration: 4000 });
+        const applicationType = TYPE_LABELS[selected?.application_type] || 'Wholesale'
+        toast.success(`${applicationType} access enabled for ${selected?.email || 'the applicant'} after sign-in.`, { duration: 5000 });
       }
       setSelected(null);
-      load();
+      await load();
     } catch (error) {
       console.error('Error updating status:', error);
       toast.error(error.message || 'Failed to update application');
@@ -292,6 +276,7 @@ export default function AdminWholesalePage() {
                   <InfoRow label="Full Name"         value={selected.full_name} />
                   <InfoRow label="Business Name"     value={selected.business_name} />
                   <InfoRow label="Application Type"  value={TYPE_LABELS[(selected.application_type || '').toLowerCase()] || selected.application_type} />
+                  <InfoRow label="GSTIN Number"      value={selected.gstin || 'Not provided'} />
                   <InfoRow label="Email"             value={selected.email} />
                   <InfoRow label="Phone"             value={selected.phone_number || selected.phone} />
                   <InfoRow label="City"              value={selected.city} />

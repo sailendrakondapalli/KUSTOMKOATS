@@ -11,7 +11,7 @@ import { useRecentlyViewedStore } from '../store/recentlyViewedStore'
 import { useWholesaler } from '../hooks/useWholesaler'
 import { supabase } from '../lib/supabase'
 import { formatINR } from '../utils/format'
-import { getProductPrice, getStartingProductPrice, getVariantWithExtraQuantity } from '../utils/productPricing'
+import { getProductPrice, getStartingProductPrice, getVariantPrice, getVariantWithExtraQuantity } from '../utils/productPricing'
 import TechnicalBar from '../components/TechnicalBar'
 import TechnicalSpecs from '../components/TechnicalSpecs'
 import RelatedBundles from '../components/RelatedBundles'
@@ -58,8 +58,21 @@ export default function ProductDetailPage() {
   // Resolve the current user's price from the selected variant or base product.
   const displayPrice = getProductPrice(product, userType, selectedVariant)
   
-  // Check if there's a wholesale discount
-  const hasWholesaleDiscount = product && isWholesaler && product.wholesale_price && product.wholesale_price < product.price
+  // Compare the active tier price with retail, including a selected variant.
+  const hasSelectableVariants = Boolean(product?.has_variants && Array.isArray(product.variants) && product.variants.length > 0)
+  const tierPrice = !selectedVariant && hasSelectableVariants
+    ? getStartingProductPrice(product, userType)
+    : displayPrice
+  const retailPrice = selectedVariant
+    ? getVariantPrice(selectedVariant, 'regular')
+    : hasSelectableVariants
+      ? getStartingProductPrice(product, 'regular')
+      : Number(product?.price) || 0
+  const hasTierDiscount = Boolean(product && isWholesaler && retailPrice > tierPrice)
+  const tierSavingsPercent = retailPrice > 0
+    ? Math.round(((retailPrice - tierPrice) / retailPrice) * 100)
+    : 0
+  const tierPriceLabel = userType === 'dealer' ? 'Dealer Price' : 'Wholesale Price'
 
   useEffect(() => {
     setLoading(true)
@@ -411,11 +424,11 @@ export default function ProductDetailPage() {
 
             {/* Price */}
             <div className="mb-6 pb-6" style={{ borderBottom: '1px solid #E5E5E5' }}>
-              {isWholesaler && hasWholesaleDiscount && (
+              {hasTierDiscount && (
                 <div className="mb-3 flex items-center gap-2">
                   <span className="text-xs font-bold uppercase tracking-wider px-3 py-1.5 bg-blue-100 text-blue-700 rounded-full border border-blue-200"
                     style={{ fontFamily: "'Inter', sans-serif" }}>
-                    Wholesale Price
+                    {tierPriceLabel}
                   </span>
                 </div>
               )}
@@ -435,17 +448,17 @@ export default function ProductDetailPage() {
                     {formatINR(displayPrice)}
                   </p>
                 )}
-                {hasWholesaleDiscount && (
+                {hasTierDiscount && (
                   <>
                     <p className="text-xl text-gray-400 line-through" style={{ fontFamily: "'Inter', sans-serif" }}>
-                      {formatINR(product.price)}
+                      {formatINR(retailPrice)}
                     </p>
                     <span className="bg-blue-100 text-blue-700 text-xs font-bold px-3 py-1 rounded-full">
-                      SAVE {Math.round(((product.price - product.wholesale_price) / product.price) * 100)}%
+                      SAVE {tierSavingsPercent}%
                     </span>
                   </>
                 )}
-                {!hasWholesaleDiscount && !selectedVariant && product.original_price && product.original_price > product.price && (
+                {!hasTierDiscount && !selectedVariant && product.original_price && product.original_price > product.price && (
                   <>
                     <p className="text-xl text-gray-400 line-through" style={{ fontFamily: "'Inter', sans-serif" }}>
                       {formatINR(product.original_price)}
@@ -456,7 +469,7 @@ export default function ProductDetailPage() {
                   </>
                 )}
                 {/* Show discount for selected variant */}
-                {selectedVariant && selectedVariant.original_price && selectedVariant.original_price > selectedVariant.price && (
+                {!hasTierDiscount && selectedVariant && selectedVariant.original_price && selectedVariant.original_price > selectedVariant.price && (
                   <>
                     <p className="text-xl text-gray-400 line-through" style={{ fontFamily: "'Inter', sans-serif" }}>
                       {formatINR(selectedVariant.original_price)}

@@ -18,7 +18,7 @@ export function getVariantPrice(variant, userType) {
   if (WHOLESALE_TYPES.has(type) && Number(variant.wholesale_price) > 0) {
     return Number(variant.wholesale_price)
   }
-  return Number(variant.price) || 0
+  return Number(variant.sale_price) || Number(variant.price) || 0
 }
 
 export function getProductPrice(product, userType = 'regular', selectedVariant = null) {
@@ -82,6 +82,7 @@ export function getCustomQuantityVariant(product, quantityMl, userType = 'regula
   return {
     name: `${quantity}ml`,
     custom_quantity_ml: quantity,
+    sale_price: sale,
     price,
     original_price: original,
     wholesale_price: wholesale,
@@ -120,6 +121,7 @@ export function getVariantWithExtraQuantity(product, baseVariant, extraQuantityM
     ...baseVariant,
     name: `${baseQuantityMl}ml + ${extraQuantity}ml extra`,
     custom_quantity_ml: totalQuantityMl,
+    sale_price: combinedSalePrice,
     base_variant_name: baseVariant.name,
     base_quantity_ml: baseQuantityMl,
     extra_quantity_ml: extraQuantity,
