@@ -5,9 +5,7 @@ import {
   uploadProductMedia,
   deleteProductMedia,
   listProductMedia,
-  migrateProductMedia,
-  handleProductPathChange,
-} from '../services/hierarchicalFtpStorage.js';
+} from '../services/supabaseStorage.js';
 import { createClient } from '@supabase/supabase-js';
 
 const router = express.Router();
@@ -41,7 +39,7 @@ const upload = multer({
 
 /**
  * POST /api/product-media/upload
- * Upload product image or video to hierarchical FTP structure
+ * Upload product image or video to Supabase Storage
  * Body: { productId, mediaType: 'images' | 'video' }
  * File: multipart/form-data with 'file' field
  */
@@ -61,12 +59,13 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
       return res.status(400).json({ error: 'mediaType must be "images" or "video"' });
     }
 
-    // Upload to hierarchical structure
+    // Upload to Supabase Storage
     const result = await uploadProductMedia(
       req.file.buffer,
       productId,
       mediaType,
-      req.file.originalname
+      req.file.originalname,
+      req.file.mimetype
     );
 
     // Update product database with new media URL
@@ -84,16 +83,38 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
     // Update images or video_urls array
     if (mediaType === 'images') {
       const updatedImages = [...(product.images || []), result.url];
-      await supabase
+      const { error: updateError } = await supabase
         .from('products')
         .update({ images: updatedImages })
         .eq('id', productId);
+      
+      if (updateError) {
+        console.error('[Upload] Failed to update product images:', updateError);
+        // Attempt to clean up uploaded file
+        try {
+          await deleteProductMedia(result.url, productId);
+        } catch (cleanupErr) {
+          console.error('[Upload] Failed to cleanup file:', cleanupErr);
+        }
+        return res.status(500).json({ error: 'Failed to update product with new image' });
+      }
     } else {
       const updatedVideos = [...(product.video_urls || []), result.url];
-      await supabase
+      const { error: updateError } = await supabase
         .from('products')
         .update({ video_urls: updatedVideos })
         .eq('id', productId);
+      
+      if (updateError) {
+        console.error('[Upload] Failed to update product videos:', updateError);
+        // Attempt to clean up uploaded file
+        try {
+          await deleteProductMedia(result.url, productId);
+        } catch (cleanupErr) {
+          console.error('[Upload] Failed to cleanup file:', cleanupErr);
+        }
+        return res.status(500).json({ error: 'Failed to update product with new video' });
+      }
     }
 
     res.json({
@@ -101,6 +122,7 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
       ...result,
       productId,
       mediaType,
+      storage: 'supabase',
     });
   } catch (err) {
     console.error('[Product Media Upload Error]', err);
@@ -141,7 +163,8 @@ router.post('/upload-multiple', authenticateToken, requireAdmin, upload.array('f
           file.buffer,
           productId,
           mediaType,
-          file.originalname
+          file.originalname,
+          file.mimetype
         );
         results.push(result);
       } catch (err) {
@@ -165,16 +188,24 @@ router.post('/upload-multiple', authenticateToken, requireAdmin, upload.array('f
         
         if (mediaType === 'images') {
           const updatedImages = [...(product.images || []), ...newUrls];
-          await supabase
+          const { error: updateError } = await supabase
             .from('products')
             .update({ images: updatedImages })
             .eq('id', productId);
+          
+          if (updateError) {
+            console.error('[Upload Multiple] Failed to update product:', updateError);
+          }
         } else {
           const updatedVideos = [...(product.video_urls || []), ...newUrls];
-          await supabase
+          const { error: updateError } = await supabase
             .from('products')
             .update({ video_urls: updatedVideos })
             .eq('id', productId);
+          
+          if (updateError) {
+            console.error('[Upload Multiple] Failed to update product:', updateError);
+          }
         }
       }
     }
@@ -185,6 +216,7 @@ router.post('/upload-multiple', authenticateToken, requireAdmin, upload.array('f
       failed: errors.length,
       results,
       errors,
+      storage: 'supabase',
     });
   } catch (err) {
     console.error('[Product Media Multiple Upload Error]', err);
@@ -212,7 +244,7 @@ router.delete('/delete', authenticateToken, requireAdmin, async (req, res) => {
       return res.status(400).json({ error: 'productId is required' });
     }
 
-    // Delete from FTP
+    // Delete from Supabase Storage
     await deleteProductMedia(url, productId);
 
     // Remove from product database
@@ -246,6 +278,7 @@ router.delete('/delete', authenticateToken, requireAdmin, async (req, res) => {
       success: true, 
       message: 'File deleted',
       url,
+      storage: 'supabase',
     });
   } catch (err) {
     console.error('[Product Media Delete Error]', err);
@@ -270,124 +303,33 @@ router.get('/list/:productId', authenticateToken, requireAdmin, async (req, res)
       return res.status(400).json({ error: 'productId is required' });
     }
 
-    const files = await listProductMedia(productId, type || null);
+    const files = await listProductMedia(productId);
+    
+    // Filter by type if specified
+    let filteredFiles = files;
+    if (type === 'images' || type === 'video') {
+      filteredFiles = files.filter(file => {
+        const ext = file.filename.toLowerCase().split('.').pop();
+        const videoExts = ['mp4', 'webm', 'mov', 'avi'];
+        const imageExts = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'];
+        
+        if (type === 'video') return videoExts.includes(ext);
+        if (type === 'images') return imageExts.includes(ext);
+        return true;
+      });
+    }
 
     res.json({
       success: true,
       productId,
-      count: files.length,
-      files,
+      count: filteredFiles.length,
+      files: filteredFiles,
+      storage: 'supabase',
     });
   } catch (err) {
     console.error('[Product Media List Error]', err);
     res.status(500).json({ 
       error: 'List failed', 
-      message: err.message 
-    });
-  }
-});
-
-/**
- * POST /api/product-media/migrate/:productId
- * Migrate existing product media to new hierarchical structure
- */
-router.post('/migrate/:productId', authenticateToken, requireAdmin, async (req, res) => {
-  try {
-    const { productId } = req.params;
-
-    if (!productId) {
-      return res.status(400).json({ error: 'productId is required' });
-    }
-
-    // Get current product images
-    const { data: product, error: fetchError } = await supabase
-      .from('products')
-      .select('images, video_urls')
-      .eq('id', productId)
-      .single();
-
-    if (fetchError) {
-      return res.status(404).json({ error: 'Product not found' });
-    }
-
-    const oldImages = product.images || [];
-    const oldVideos = product.video_urls || [];
-
-    if (oldImages.length === 0 && oldVideos.length === 0) {
-      return res.json({
-        success: true,
-        message: 'No media to migrate',
-        migrated: [],
-        failed: [],
-      });
-    }
-
-    // Migrate images
-    const imageResult = await migrateProductMedia(productId, oldImages);
-
-    // Migrate videos (if implemented)
-    // const videoResult = await migrateProductMedia(productId, oldVideos);
-
-    // Update database with new URLs (only if all successful)
-    if (imageResult.failed.length === 0 && imageResult.migrated.length > 0) {
-      const newImageUrls = imageResult.migrated.map(m => m.newUrl);
-      
-      await supabase
-        .from('products')
-        .update({ images: newImageUrls })
-        .eq('id', productId);
-
-      // Delete old files after successful migration and database update
-      for (const migration of imageResult.migrated) {
-        try {
-          // Use legacy delete method for old files
-          const { deleteFromHostinger } = await import('../services/ftpStorage.js');
-          await deleteFromHostinger(migration.oldUrl);
-        } catch (err) {
-          console.warn(`[Migration] Could not delete old file: ${migration.oldUrl}`);
-        }
-      }
-    }
-
-    res.json({
-      success: true,
-      migrated: imageResult.migrated,
-      failed: imageResult.failed,
-      message: `Migrated ${imageResult.migrated.length} files, ${imageResult.failed.length} failed`,
-    });
-  } catch (err) {
-    console.error('[Product Media Migration Error]', err);
-    res.status(500).json({ 
-      error: 'Migration failed', 
-      message: err.message 
-    });
-  }
-});
-
-/**
- * POST /api/product-media/handle-metadata-change
- * Handle product category/subcategory/SKU changes
- * Body: { productId, oldDetails: {categoryId, subcategoryId, sku}, newDetails: {...} }
- */
-router.post('/handle-metadata-change', authenticateToken, requireAdmin, async (req, res) => {
-  try {
-    const { productId, oldDetails, newDetails } = req.body;
-
-    if (!productId || !oldDetails || !newDetails) {
-      return res.status(400).json({ error: 'productId, oldDetails, and newDetails are required' });
-    }
-
-    const result = await handleProductPathChange(productId, oldDetails, newDetails);
-
-    res.json({
-      success: true,
-      ...result,
-      message: `Moved ${result.moved} files, ${result.failed} failed`,
-    });
-  } catch (err) {
-    console.error('[Product Media Metadata Change Error]', err);
-    res.status(500).json({ 
-      error: 'Metadata change handling failed', 
       message: err.message 
     });
   }

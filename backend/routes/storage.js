@@ -1,10 +1,109 @@
 import express from 'express';
+import multer from 'multer';
 import { body, param } from 'express-validator';
 import { supabase } from '../config/supabase.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { handleValidationErrors } from '../middleware/validation.js';
+import {
+  uploadProductMedia,
+  uploadBannerImage,
+  uploadCategoryImage,
+  uploadSubcategoryImage,
+  uploadBundleImage,
+  uploadContentImage,
+} from '../services/supabaseStorage.js';
 
 const router = express.Router();
+
+// Configure multer for memory storage
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { 
+    fileSize: 100 * 1024 * 1024, // 100MB for videos
+  },
+});
+
+// Direct file upload (admin only)
+router.post('/upload',
+  authenticateToken,
+  requireAdmin,
+  upload.single('file'),
+  async (req, res) => {
+    try {
+      const { bucket, productId, categoryId, subcategoryId, bundleId, contentType, bannerType, identifier } = req.body;
+
+      if (!req.file) {
+        return res.status(400).json({ error: 'No file provided' });
+      }
+
+      let result;
+
+      // Route based on bucket type
+      if (bucket === 'product-images' && productId) {
+        result = await uploadProductMedia(
+          req.file.buffer,
+          productId,
+          'images',
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else if (bucket === 'banner-images') {
+        result = await uploadBannerImage(
+          req.file.buffer,
+          bannerType || 'page',
+          identifier || 'default',
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else if (categoryId) {
+        result = await uploadCategoryImage(
+          req.file.buffer,
+          categoryId,
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else if (subcategoryId) {
+        result = await uploadSubcategoryImage(
+          req.file.buffer,
+          subcategoryId,
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else if (bundleId) {
+        result = await uploadBundleImage(
+          req.file.buffer,
+          bundleId,
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else {
+        // Default to content upload
+        result = await uploadContentImage(
+          req.file.buffer,
+          contentType || 'misc',
+          req.file.originalname,
+          req.file.mimetype
+        );
+      }
+
+      res.json({
+        success: true,
+        data: {
+          publicUrl: result.url,
+          path: result.path,
+          filename: result.filename,
+        },
+        storage: 'supabase',
+      });
+    } catch (error) {
+      console.error('Error uploading file:', error);
+      res.status(500).json({
+        error: 'Failed to upload file',
+        message: error.message
+      });
+    }
+  }
+);
 
 // Get signed URL for file upload (authenticated users)
 router.post('/upload-url',

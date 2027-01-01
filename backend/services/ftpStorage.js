@@ -1,3 +1,28 @@
+/**
+ * ============================================================================
+ * DEPRECATED: FTP Storage Service
+ * ============================================================================
+ * 
+ * ⚠️  THIS FILE IS DEPRECATED AND SCHEDULED FOR REMOVAL
+ * 
+ * This FTP service is NO LONGER USED for new uploads.
+ * All new media uploads now use Supabase Storage (see supabaseStorage.js)
+ * 
+ * This file is ONLY kept temporarily for:
+ * - The migration script (migrate-ftp-to-supabase.js)
+ * - Legacy FTP file cleanup operations
+ * 
+ * REMOVAL TIMELINE:
+ * - Keep until all FTP images are migrated to Supabase Storage
+ * - Delete after 2-4 weeks of successful production operation
+ * - See POST_MIGRATION_CLEANUP.md for removal instructions
+ * 
+ * DO NOT use this service for new features or uploads!
+ * Use backend/services/supabaseStorage.js instead
+ * 
+ * ============================================================================
+ */
+
 import * as ftp from 'basic-ftp';
 import { Readable } from 'stream';
 import path from 'path';

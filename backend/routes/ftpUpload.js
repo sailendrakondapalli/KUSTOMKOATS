@@ -2,7 +2,15 @@ import express from 'express';
 import multer from 'multer';
 import path from 'path';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
-import { uploadToHostinger, deleteFromHostinger } from '../services/ftpStorage.js';
+import {
+  uploadBannerImage,
+  uploadCategoryImage,
+  uploadSubcategoryImage,
+  uploadBundleImage,
+  uploadContentImage,
+  deleteBannerImage,
+  deleteContentImage,
+} from '../services/supabaseStorage.js';
 
 const router = express.Router();
 
@@ -19,7 +27,7 @@ const upload = multer({
   },
 });
 
-// POST /api/ftp/upload - Upload an image to Hostinger via FTP (with Supabase fallback)
+// POST /api/ftp/upload - Upload an image to Supabase Storage (admin only)
 router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
@@ -27,69 +35,94 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
     }
 
     const folder = req.body.folder || 'products';
-    const categoryId = req.body.categoryId || ''; // Category UUID
-    const subcategoryId = req.body.subcategoryId || ''; // Subcategory UUID
-    const sku = req.body.sku || '';
-    const productId = req.body.productId || ''; // Product UUID
+    const categoryId = req.body.categoryId || '';
+    const subcategoryId = req.body.subcategoryId || '';
+    const bundleId = req.body.bundleId || '';
+    const contentType = req.body.contentType || 'misc';
+    const pageIdentifier = req.body.pageIdentifier || 'home';
     
-    const ext = path.extname(req.file.originalname).toLowerCase();
-    const filename = `${Date.now()}-${Math.random().toString(36).slice(2)}${ext}`;
-
-    // Build hierarchical path using UUIDs: products/{categoryUUID}/{subcategoryUUID}/{SKU}/{productUUID}/filename
-    // All IDs are constant UUIDs - 100% stable even if names change
-    let uploadFolder = folder;
-    if (folder === 'products' && categoryId && subcategoryId && sku && productId) {
-      // Sanitize only SKU (UUIDs don't need sanitization)
-      const sanitize = (str) => str.replace(/[^a-zA-Z0-9-_]/g, '-').replace(/--+/g, '-');
-      const skuFolder = sanitize(sku);
-      // Use UUIDs directly - they never change even if category/subcategory names change
-      uploadFolder = `products/${categoryId}/${subcategoryId}/${skuFolder}/${productId}`;
-    }
-
-    // Try FTP upload first
+    let result;
+    
+    // Route to appropriate upload function based on folder type
     try {
-      const publicUrl = await uploadToHostinger(req.file.buffer, uploadFolder, filename);
-      return res.json({
-        success: true,
-        url: publicUrl,
-        filename,
-        folder: uploadFolder,
-        storage: 'ftp'
-      });
-    } catch (ftpError) {
-      console.warn('[FTP Upload Failed] Falling back to Supabase storage:', ftpError.message);
-      
-      // Fall back to Supabase storage
-      const { supabase } = await import('../config/supabase.js');
-      const bucket = 'product-images'; // Using existing Supabase bucket
-      const filePath = `${uploadFolder}/${filename}`;
-      
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from(bucket)
-        .upload(filePath, req.file.buffer, {
-          contentType: req.file.mimetype,
-          cacheControl: '3600',
-          upsert: false
-        });
-
-      if (uploadError) {
-        throw new Error(`Both FTP and Supabase upload failed: ${uploadError.message}`);
+      if (folder === 'banners') {
+        // Banner upload - determine type based on provided IDs
+        let bannerType = 'page';
+        let identifier = pageIdentifier;
+        
+        if (categoryId) {
+          bannerType = 'category';
+          identifier = categoryId;
+        } else if (subcategoryId) {
+          bannerType = 'subcategory';
+          identifier = subcategoryId;
+        }
+        
+        result = await uploadBannerImage(
+          req.file.buffer,
+          bannerType,
+          identifier,
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else if (folder === 'categories') {
+        if (!categoryId) {
+          return res.status(400).json({ error: 'categoryId required for category uploads' });
+        }
+        result = await uploadCategoryImage(
+          req.file.buffer,
+          categoryId,
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else if (folder === 'subcategories') {
+        if (!subcategoryId) {
+          return res.status(400).json({ error: 'subcategoryId required for subcategory uploads' });
+        }
+        result = await uploadSubcategoryImage(
+          req.file.buffer,
+          subcategoryId,
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else if (folder === 'bundles') {
+        if (!bundleId) {
+          return res.status(400).json({ error: 'bundleId required for bundle uploads' });
+        }
+        result = await uploadBundleImage(
+          req.file.buffer,
+          bundleId,
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else if (folder === 'kulture' || folder === 'blog' || folder === 'content') {
+        // Content image upload
+        result = await uploadContentImage(
+          req.file.buffer,
+          contentType || folder,
+          req.file.originalname,
+          req.file.mimetype
+        );
+      } else {
+        // Default to content upload for unknown folders
+        result = await uploadContentImage(
+          req.file.buffer,
+          folder,
+          req.file.originalname,
+          req.file.mimetype
+        );
       }
 
-      // Get public URL
-      const { data: { publicUrl } } = supabase.storage
-        .from(bucket)
-        .getPublicUrl(filePath);
-
-      console.log('[Supabase Storage] Uploaded successfully:', publicUrl);
-
       return res.json({
         success: true,
-        url: publicUrl,
-        filename,
-        folder: uploadFolder,
+        url: result.url,
+        filename: result.filename,
+        folder,
         storage: 'supabase'
       });
+    } catch (uploadError) {
+      console.error('[Supabase Upload Failed]:', uploadError.message);
+      throw new Error(`Upload failed: ${uploadError.message}`);
     }
   } catch (err) {
     console.error('[Upload Error]', err);
@@ -97,15 +130,23 @@ router.post('/upload', authenticateToken, requireAdmin, upload.single('file'), a
   }
 });
 
-// DELETE /api/ftp/delete - Delete a file from Hostinger
+// DELETE /api/ftp/delete - Delete a file from Supabase Storage
 router.delete('/delete', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { url } = req.body;
     if (!url) return res.status(400).json({ error: 'URL required' });
-    await deleteFromHostinger(url);
-    res.json({ success: true, message: 'File deleted' });
+    
+    // Determine which bucket based on URL pattern
+    if (url.includes('/banner-images/')) {
+      await deleteBannerImage(url);
+    } else {
+      // Assume content image for other patterns
+      await deleteContentImage(url);
+    }
+    
+    res.json({ success: true, message: 'File deleted', storage: 'supabase' });
   } catch (err) {
-    console.error('[FTP Delete Error]', err);
+    console.error('[Delete Error]', err);
     res.status(500).json({ error: 'Delete failed', message: err.message });
   }
 });

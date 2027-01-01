@@ -275,23 +275,41 @@ export const promoAPI = {
 
 // Storage/Upload API
 export const storageAPI = {
-  upload: async (file, bucket = 'products') => {
+  upload: async (file, bucket = 'product-images', productId = null) => {
     const formData = new FormData();
     formData.append('file', file);
     formData.append('bucket', bucket);
+    if (productId) formData.append('productId', productId);
     
     const token = await getAuthToken();
-    return fetch(`${API_BASE_URL}/storage/upload`, {
+    const response = await fetch(`${API_BASE_URL}/storage/upload`, {
       method: 'POST',
       headers: {
         ...(token && { 'Authorization': `Bearer ${token}` }),
       },
       body: formData,
-    }).then(res => res.json());
+    });
+    
+    const data = await response.json();
+    
+    if (!response.ok) {
+      throw new Error(data.error || data.message || 'Upload failed');
+    }
+    
+    return data;
   },
   
   getPublicUrl: (bucket, path) => 
-    apiCall(`/storage/public-url?bucket=${bucket}&path=${encodeURIComponent(path)}`),
+    apiCall(`/storage/public-url`, {
+      method: 'POST',
+      body: JSON.stringify({ bucket, path }),
+    }),
+  
+  delete: (bucket, paths) =>
+    apiCall('/storage', {
+      method: 'DELETE',
+      body: JSON.stringify({ bucket, paths }),
+    }),
 };
 
 // Content API

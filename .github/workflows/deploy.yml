@@ -2,12 +2,13 @@ name: Deploy Frontend to Hostinger
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - database-and-backend-organization
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/deploy.yml'
+  # Automatic deployment disabled - manual trigger only
+  # push:
+  #   branches:
+  #     - database-and-backend-organization
+  #   paths:
+  #     - 'frontend/**'
+  #     - '.github/workflows/deploy.yml'
 
 jobs:
   deploy:
@@ -47,38 +48,159 @@ jobs:
         run: npm run build
         working-directory: frontend
 
-      - name: Deploy to Hostinger via FTP
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          protocol: ftps
-          port: 21
-          timeout: 120000
-          log-level: verbose
-          local-dir: frontend/dist/
-          server-dir: public_html/
-          dangerous-clean-slate: false
-          exclude: |
-            **/.git*
-            **/.git*/**
-            **/node_modules/**
-            **/send-email.php
-
-      - name: Verify SMTP Gateway
+      - name: Verify SSH Connection and rsync Availability
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
         run: |
-          STATUS=$(curl -sS --max-time 30 \
-            -o /tmp/smtp-response.json \
-            -w "%{http_code}" \
-            https://www.kustomkoats.in/send-email.php)
-
-          if [ "$STATUS" != "405" ]; then
-            echo "ERROR: SMTP gateway unavailable. HTTP $STATUS"
+          # Setup SSH directory and key
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          
+          # Add known host with fingerprint verification
+          echo "$SSH_HOST_FINGERPRINT" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          
+          echo "Verifying SSH connection to $SSH_HOST:$SSH_PORT..."
+          
+          # Test SSH connection
+          ssh -i ~/.ssh/deploy_key \
+            -p "$SSH_PORT" \
+            -o StrictHostKeyChecking=yes \
+            "$SSH_USERNAME@$SSH_HOST" \
+            "echo '✅ SSH connection successful'"
+          
+          # Verify rsync is available on server
+          echo "Checking rsync availability..."
+          ssh -i ~/.ssh/deploy_key \
+            -p "$SSH_PORT" \
+            -o StrictHostKeyChecking=yes \
+            "$SSH_USERNAME@$SSH_HOST" \
+            "which rsync && rsync --version | head -n1"
+          
+          if [ $? -ne 0 ]; then
+            echo "❌ ERROR: rsync not available on Hostinger server"
             exit 1
           fi
+          
+          echo "✅ rsync available on server"
 
-          jq -e '.success == false and .error == "Method not allowed"' \
-            /tmp/smtp-response.json
+      - name: Deploy to Hostinger via SSH (rsync)
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+        run: |
+          # Deploy frontend build via rsync
+          # IMPORTANT: 
+          # - Deploy to ~/domains/kustomkoats.in/public_html/ (actual production path)
+          # - NO --delete flag (preserve existing server files)
+          # - Exclude critical server files
+          
+          echo "Deploying to ~/domains/kustomkoats.in/public_html/..."
+          
+          rsync -avz \
+            --exclude='send-email.php' \
+            --exclude='private_mailer/' \
+            --exclude='uploads/' \
+            --exclude='.htaccess' \
+            --exclude='error_log' \
+            --exclude='*.log' \
+            -e "ssh -i ~/.ssh/deploy_key -p $SSH_PORT -o StrictHostKeyChecking=yes" \
+            frontend/dist/ \
+            "$SSH_USERNAME@$SSH_HOST:~/domains/kustomkoats.in/public_html/"
+          
+          if [ $? -eq 0 ]; then
+            echo "✅ Frontend deployed successfully"
+          else
+            echo "❌ Deployment failed"
+            exit 1
+          fi
+          
+          # Cleanup SSH key
+          rm -f ~/.ssh/deploy_key
 
-          echo "SMTP gateway verification successful"
+      - name: Verify and Restore SMTP Gateway
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          SSH_HOST_FINGERPRINT: ${{ secrets.SSH_HOST_FINGERPRINT }}
+        run: |
+          # Setup SSH
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          echo "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "$SSH_HOST_FINGERPRINT" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+          
+          echo "Checking send-email.php..."
+          
+          # Check if send-email.php exists
+          ssh -i ~/.ssh/deploy_key \
+            -p "$SSH_PORT" \
+            -o StrictHostKeyChecking=yes \
+            "$SSH_USERNAME@$SSH_HOST" \
+            "if [ -f ~/domains/kustomkoats.in/public_html/send-email.php ]; then \
+               echo '✅ send-email.php exists'; \
+               exit 0; \
+             else \
+               echo '⚠️ send-email.php missing! Restoring from backup...'; \
+               if [ -f ~/domains/kustomkoats.in/private_mailer/send-email.php.backup ]; then \
+                 cp ~/domains/kustomkoats.in/private_mailer/send-email.php.backup \
+                    ~/domains/kustomkoats.in/public_html/send-email.php; \
+                 echo '✅ Restored send-email.php from backup'; \
+                 php -l ~/domains/kustomkoats.in/public_html/send-email.php; \
+                 if [ \$? -eq 0 ]; then \
+                   echo '✅ PHP syntax validation passed'; \
+                 else \
+                   echo '❌ PHP syntax validation failed'; \
+                   exit 1; \
+                 fi; \
+               else \
+                 echo '❌ ERROR: Backup not found at ~/domains/kustomkoats.in/private_mailer/send-email.php.backup'; \
+                 exit 1; \
+               fi; \
+             fi"
+          
+          # Cleanup SSH key
+          rm -f ~/.ssh/deploy_key
+
+      - name: Verify SMTP Gateway Endpoint
+        run: |
+          echo "Verifying SMTP gateway returns HTTP 405 with valid JSON..."
+          
+          # Test the SMTP endpoint (should return 405 Method Not Allowed)
+          RESPONSE=$(curl -sS --max-time 30 -w "\n%{http_code}" https://www.kustomkoats.in/send-email.php)
+          
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | head -n-1)
+          
+          echo "HTTP Status: $HTTP_CODE"
+          echo "Response Body: $BODY"
+          
+          # Verify HTTP 405
+          if [ "$HTTP_CODE" != "405" ]; then
+            echo "❌ ERROR: Expected HTTP 405, got $HTTP_CODE"
+            exit 1
+          fi
+          
+          echo "✅ HTTP 405 received"
+          
+          # Verify JSON response structure
+          if echo "$BODY" | jq -e '.success == false and .error == "Method not allowed"' > /dev/null 2>&1; then
+            echo "✅ SMTP gateway verification successful - Valid JSON response"
+          else
+            echo "❌ ERROR: Invalid JSON response from SMTP gateway"
+            echo "Expected: {\"success\":false,\"error\":\"Method not allowed\"}"
+            echo "Received: $BODY"
+            exit 1
+          fi
